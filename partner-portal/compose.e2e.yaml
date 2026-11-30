@@ -78,7 +78,9 @@ services:
     restart: "no"
 
   object-storage:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    build:
+      context: ./e2e
+      dockerfile: minio.Dockerfile
     command: server /data
     environment:
       MINIO_ROOT_USER: e2e-storage-user
@@ -86,7 +88,7 @@ services:
     tmpfs:
       - /data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/minio/health/ready"]
       interval: 5s
       timeout: 3s
       retries: 12
