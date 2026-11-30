@@ -13,7 +13,6 @@ archive=$2
 
 runtime="$HOME/.config/partner-portal/runtime-8088"
 project=par-1-diagnostic
-services=(frontend backend mcp)
 [[ -d $runtime/configs && -d $runtime/releases ]] || fail 'Missing runtime configuration for 8088'
 lock="$runtime/.deploy-lock"
 mkdir -- "$lock" 2>/dev/null || fail 'Another 8088 deployment is running or left a lock'
@@ -25,7 +24,7 @@ cleanup() {
   trap - EXIT
   trap '' HUP INT TERM
   if (( activation_pending )); then
-    if "${old_compose[@]}" "${activate[@]}" "${services[@]}" >/dev/null 2>&1 && smoke; then
+    if activate_release "${old_compose[@]}"; then
       printf '%s\n' 'Previous 8088 application release restored' >&2
     else
       printf '%s\n' 'Previous 8088 application release could not be verified' >&2
@@ -52,8 +51,17 @@ config="$runtime/configs/$sha.json"
 smoke() {
   local response
   curl --fail --silent --output /dev/null --connect-timeout 5 --max-time 15 --retry 3 --retry-delay 2 "http://127.0.0.1:8088/" &&
-    response=$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 "http://127.0.0.1:8088/api/v1/partners/me") &&
+    response=$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 --retry 3 --retry-connrefused --retry-max-time 30 "http://127.0.0.1:8088/api/v1/partners/me") &&
     [[ $response == 401 ]]
+}
+
+activate_release() {
+  # The frontend resolves the backend's Docker address when Nginx starts.
+  "$@" "${activate[@]}" backend >/dev/null 2>&1 ||
+    { printf '%s\n' '8088 backend did not become healthy' >&2; return 1; }
+  "$@" "${activate[@]}" frontend mcp >/dev/null 2>&1 ||
+    { printf '%s\n' '8088 frontend or MCP did not become healthy' >&2; return 1; }
+  smoke || { printf '%s\n' '8088 HTTP smoke checks failed' >&2; return 1; }
 }
 
 staging=$(mktemp -d "$runtime/releases/.extract-XXXXXXXX")
@@ -105,7 +113,7 @@ PY
 
 old_compose=(docker compose --project-name "$project" --project-directory "$previous_release" --file "$previous_config")
 if [[ $previous_config == "$config" && $previous_release == "$release" ]]; then
-  "${old_compose[@]}" "${activate[@]}" "${services[@]}" >/dev/null 2>&1 && smoke ||
+  activate_release "${old_compose[@]}" ||
     fail 'The selected 8088 release failed readiness checks'
   printf '8088 already runs %s\n' "$sha"
   exit 0
@@ -124,7 +132,7 @@ mv -f -- "$staging/config.json" "$config"
 compose=(docker compose --project-name "$project" --project-directory "$release" --file "$config")
 "${compose[@]}" config --quiet >/dev/null 2>&1 || fail 'Invalid 8088 Compose configuration'
 activation_pending=1
-if ! "${compose[@]}" "${activate[@]}" "${services[@]}" >/dev/null 2>&1 || ! smoke; then
+if ! activate_release "${compose[@]}"; then
   fail '8088 deployment failed'
 fi
 activation_pending=0

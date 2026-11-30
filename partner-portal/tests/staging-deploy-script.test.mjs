@@ -64,7 +64,10 @@ test('updates only the three 8088 application services and preserves runtime set
   const config = JSON.parse(readFileSync(f.nextConfig, 'utf8'));
   for (const name of services) f.config.services[name].image = 'partner-portal-8088-' + name + ':' + revision;
   assert.deepEqual(config, f.config);
-  assert.match(f.calls(), /--project-name par-1-diagnostic .* up --no-build --no-deps --detach --wait --wait-timeout 120 frontend backend mcp/);
+  const activations = f.calls().split('\n').filter((line) => line.includes(' up '));
+  assert.equal(activations.length, 2);
+  assert.match(activations[0], /--project-name par-1-diagnostic .* up --no-build --no-deps --detach --wait --wait-timeout 120 backend$/);
+  assert.match(activations[1], /--project-name par-1-diagnostic .* up --no-build --no-deps --detach --wait --wait-timeout 120 frontend mcp$/);
   assert.doesNotMatch(f.calls(), /\b(down|prune|logs|rm)\b|partner-portal-staging/);
   assert.doesNotMatch(result.stdout + result.stderr, /never-print-this/);
 });
@@ -74,9 +77,10 @@ test('restores the previous Compose config when the release fails to start', (t)
   const result = f.run(revision, { FAIL_NEW: '1' });
   assert.notEqual(result.status, 0);
   const activations = f.calls().split('\n').filter((line) => line.includes(' up '));
-  assert.equal(activations.length, 2);
+  assert.equal(activations.length, 3);
   assert(activations[0].includes(f.nextConfig));
-  assert(activations[1].includes(f.currentConfig));
+  assert(activations[1].includes(f.currentConfig) && activations[1].endsWith(' backend'));
+  assert(activations[2].includes(f.currentConfig) && activations[2].endsWith(' frontend mcp'));
   assert.doesNotMatch(result.stdout + result.stderr, /never-print-this/);
 });
 
@@ -85,14 +89,15 @@ test('restores the previous release if activation is terminated', (t) => {
   const result = f.run(revision, { INTERRUPT_NEW: '1' });
   assert.equal(result.status, 143);
   const activations = f.calls().split('\n').filter((line) => line.includes(' up '));
-  assert.equal(activations.length, 2);
-  assert(activations[1].includes(f.currentConfig));
+  assert.equal(activations.length, 3);
+  assert(activations[1].includes(f.currentConfig) && activations[1].endsWith(' backend'));
+  assert(activations[2].includes(f.currentConfig) && activations[2].endsWith(' frontend mcp'));
 });
 
 test('waits for all services on a retry of the active SHA', (t) => {
   const f = fixture(t);
   assert.equal(f.run(previous).status, 0);
-  assert.match(f.calls(), / up .*--wait.*frontend backend mcp/);
+  assert.match(f.calls(), / up .*--wait.*backend\n.* up .*--wait.*frontend mcp/);
   assert.doesNotMatch(f.calls(), / build /);
 });
 
