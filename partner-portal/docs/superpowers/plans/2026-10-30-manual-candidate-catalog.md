@@ -1,5 +1,7 @@
 # План реализации ручного каталога кандидатов
 
+Исторический материал. Текущий процесс использует `dev` для интеграции и `master` для релизов. [Доставка на 8088](../../../deploy/staging/README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** рабочий внутренний каталог с серверным сохранением профиля, CV, ставки, доступности и внешнего ключа Jira.

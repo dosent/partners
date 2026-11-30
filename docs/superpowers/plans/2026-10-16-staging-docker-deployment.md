@@ -1,5 +1,7 @@
 # Staging Docker Deployment Implementation Plan
 
+Исторический материал. Текущий процесс использует `dev` для интеграции и `master` для релизов. [Доставка на 8088](../../../partner-portal/deploy/staging/README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Настроить повторяемый Docker Compose деплой `partner-portal` на `vm-neshin-test.simbirsoft` из GitHub Actions.

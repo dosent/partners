@@ -1,139 +1,128 @@
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
 const script = new URL('../deploy/staging/deploy.sh', import.meta.url).pathname;
-const sha = 'a'.repeat(40);
+const previous = 'a'.repeat(40);
+const revision = 'b'.repeat(40);
+const services = ['frontend', 'backend', 'mcp'];
+
 function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), 'staging-deploy-'));
+  const root = mkdtempSync(join(tmpdir(), 'portal-8088-deploy-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bin = join(root, 'bin');
   const home = join(root, 'home');
-  const releases = join(root, 'releases');
-  const envFile = join(home, '.config/partner-portal/staging.env');
-  mkdirSync(bin); mkdirSync(releases); mkdirSync(join(home, '.config/partner-portal'), { recursive: true });
-  writeFileSync(envFile, 'DB_PASSWORD=never-print-this\n', { mode: 0o600 });
-  const payload = join(root, 'payload'); mkdirSync(payload);
-  writeFileSync(join(payload, 'compose.yaml'), 'services: {}\n');
+  const runtime = join(home, '.config/partner-portal/runtime-8088');
+  const currentRelease = join(runtime, 'releases', previous);
+  const currentConfig = join(runtime, 'configs', previous + '.json');
+  const nextConfig = join(runtime, 'configs', revision + '.json');
+  for (const dir of [bin, currentRelease, join(runtime, 'configs')]) mkdirSync(dir, { recursive: true });
+  const config = {
+    name: 'par-1-diagnostic',
+    services: Object.fromEntries(services.map((name) => [name, {
+      image: 'partner-portal-8088-' + name + ':' + previous,
+      environment: { FIXTURE: 'never-print-this' },
+      networks: { default: {} },
+    }])),
+    networks: { default: { external: true, name: 'par-1-diagnostic_default' } },
+  };
+  config.services.frontend.ports = [{ published: '8088', target: 80, protocol: 'tcp' }];
+  writeFileSync(currentConfig, JSON.stringify(config), { mode: 0o600 });
+  const payload = join(root, 'payload');
+  for (const dir of [payload, join(payload, 'backend'), join(payload, 'mcp-server')]) {
+    mkdirSync(dir);
+    writeFileSync(join(dir, 'Dockerfile'), 'FROM scratch\n');
+  }
   const archive = join(root, 'release.tar.gz');
   assert.equal(spawnSync('tar', ['-czf', archive, '-C', payload, '.']).status, 0);
   const log = join(root, 'docker.log');
   writeFileSync(join(bin, 'docker'), `#!/bin/bash
 printf '%s\\n' "$*" >> "$CALL_LOG"
 case " $* " in
-  *" up "*) echo 'never-print-this application output'; exit "\${FAIL_UP:-0}" ;;
-  *" port "*) echo '0.0.0.0:18088' ;;
-  *" ps "*) echo 'backend healthy' ;;
-  *" config "*) exit "\${FAIL_CONFIG:-0}" ;;
+  *" inspect "*) printf '%s\\n%s\\n' "$CURRENT_CONFIG" "$CURRENT_RELEASE" ;;
+  *" up "*) if [[ -n $INTERRUPT_NEW && "$*" == *"$NEXT_CONFIG"* ]]; then kill -TERM "$PPID"; fi
+    echo 'never-print-this application output'; [[ -z $FAIL_NEW || "$*" != *"$NEXT_CONFIG"* ]] ;;
 esac
-`);
-  writeFileSync(join(bin, 'curl'), `#!/bin/bash
-printf '%s\\n' "$*" >> "$CURL_LOG"
-exit "\${FAIL_SMOKE:-0}"
-`);
-  chmodSync(join(bin, 'docker'), 0o755); chmodSync(join(bin, 'curl'), 0o755);
-  return { root, envFile, releases, archive, log,
+`, { mode: 0o755 });
+  writeFileSync(join(bin, 'curl'), '#!/bin/bash\n[[ "$*" != *write-out* ]] || printf 401\n[[ "$*" == *http://127.0.0.1:8088/* ]]\n', { mode: 0o755 });
+  return { root, config, currentConfig, nextConfig,
     calls: () => existsSync(log) ? readFileSync(log, 'utf8') : '',
-    run: (revision = sha, extra = {}, file = archive) => spawnSync('bash', [script, revision, file], {
-      encoding: 'utf8', env: { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`,
-        STAGING_RELEASES_DIR: releases, CALL_LOG: log, CURL_LOG: join(root, 'curl.log'), ...extra },
+    run: (sha = revision, extra = {}, file = archive) => spawnSync('bash', [script, sha, file], {
+      encoding: 'utf8', env: { ...process.env, HOME: home, PATH: bin + ':' + process.env.PATH,
+        CALL_LOG: log, CURRENT_CONFIG: currentConfig, CURRENT_RELEASE: currentRelease, NEXT_CONFIG: nextConfig, ...extra },
     }),
   };
 }
 
-test('rejects_invalid_sha', (t) => {
+test('updates only the three 8088 application services and preserves runtime settings', (t) => {
   const f = fixture(t);
-  const result = f.run('../../escape');
+  const result = f.run();
+  assert.equal(result.status, 0, result.stderr);
+  const config = JSON.parse(readFileSync(f.nextConfig, 'utf8'));
+  for (const name of services) f.config.services[name].image = 'partner-portal-8088-' + name + ':' + revision;
+  assert.deepEqual(config, f.config);
+  assert.match(f.calls(), /--project-name par-1-diagnostic .* up --no-build --no-deps --detach --wait --wait-timeout 120 frontend backend mcp/);
+  assert.doesNotMatch(f.calls(), /\b(down|prune|logs|rm)\b|partner-portal-staging/);
+  assert.doesNotMatch(result.stdout + result.stderr, /never-print-this/);
+});
+
+test('restores the previous Compose config when the release fails to start', (t) => {
+  const f = fixture(t);
+  const result = f.run(revision, { FAIL_NEW: '1' });
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /SHA/);
-  assert.equal(f.calls(), '');
-  assert.deepEqual(readdirSync(f.releases), []);
+  const activations = f.calls().split('\n').filter((line) => line.includes(' up '));
+  assert.equal(activations.length, 2);
+  assert(activations[0].includes(f.nextConfig));
+  assert(activations[1].includes(f.currentConfig));
+  assert.doesNotMatch(result.stdout + result.stderr, /never-print-this/);
 });
 
-test('requires_runtime_env_before_compose', (t) => {
-  const f = fixture(t); rmSync(f.envFile);
-  const result = f.run();
-  assert.notEqual(result.status, 0); assert.match(result.stderr, /runtime env/);
-  assert.equal(f.calls(), '');
-});
-
-test('rejects_insecure_env_permissions', (t) => {
-  const f = fixture(t); chmodSync(f.envFile, 0o644);
-  const result = f.run();
-  assert.notEqual(result.status, 0); assert.match(result.stderr, /0600/);
-  assert.equal(f.calls(), '');
-});
-
-test('keeps_data_volumes', (t) => {
+test('restores the previous release if activation is terminated', (t) => {
   const f = fixture(t);
-  for (const extra of [{}, {}, { FAIL_UP: '1' }, { FAIL_SMOKE: '1' }]) {
-    const result = f.run(sha, extra);
-    assert.equal(result.status === 0, !extra.FAIL_UP && !extra.FAIL_SMOKE, result.stderr);
-    assert.doesNotMatch(result.stdout + result.stderr, /never-print-this/);
-  }
-  const lines = f.calls().trim().split('\n');
-  assert(lines.every((line) => line.includes('--project-name partner-portal-staging')));
-  assert(lines.every((line) => line.includes(`--env-file ${f.envFile}`)));
-  assert(lines.some((line) => line.endsWith('up --build --detach --wait')));
-  assert(lines.some((line) => line.includes('ps --all --format')));
-  assert.doesNotMatch(f.calls(), /\b(down|prune|logs|volume|rm)\b/);
-  assert.match(readFileSync(join(f.root, 'curl.log'), 'utf8'), /http:\/\/127\.0\.0\.1:18088\//);
-  assert(existsSync(join(f.releases, sha, 'compose.yaml')));
+  const result = f.run(revision, { INTERRUPT_NEW: '1' });
+  assert.equal(result.status, 143);
+  const activations = f.calls().split('\n').filter((line) => line.includes(' up '));
+  assert.equal(activations.length, 2);
+  assert(activations[1].includes(f.currentConfig));
 });
 
-test('prunes_old_releases_only_after_success', (t) => {
+test('waits for all services on a retry of the active SHA', (t) => {
   const f = fixture(t);
-  for (const digit of ['1', '2', '3', '4', '5']) assert.equal(f.run(digit.repeat(40)).status, 0);
-  mkdirSync(join(f.releases, 'operator-notes'));
-  assert.notEqual(f.run(sha, { FAIL_UP: '1' }).status, 0);
-  assert.equal(readdirSync(f.releases).filter((name) => /^[a-f0-9]{40}$/.test(name)).length, 5);
-  assert.notEqual(f.run(sha, { FAIL_SMOKE: '1' }).status, 0);
-  assert.equal(readdirSync(f.releases).filter((name) => /^[a-f0-9]{40}$/.test(name)).length, 5);
-  assert.equal(f.run().status, 0);
-  assert.equal(readdirSync(f.releases).filter((name) => /^[a-f0-9]{40}$/.test(name)).length, 4);
-  assert.deepEqual(readdirSync(f.releases).filter((name) => /^[a-f0-9]{40}$/.test(name)).sort(), [
-    '3'.repeat(40), '4'.repeat(40), '5'.repeat(40), sha,
-  ]);
-  assert(existsSync(join(f.releases, 'operator-notes')));
+  assert.equal(f.run(previous).status, 0);
+  assert.match(f.calls(), / up .*--wait.*frontend backend mcp/);
+  assert.doesNotMatch(f.calls(), / build /);
 });
 
-test('failed_releases_cannot_displace_successful_rollback', (t) => {
+test('rejects a runtime configuration that would update a storage service', (t) => {
   const f = fixture(t);
-  assert.equal(f.run('a'.repeat(40)).status, 0);
-  for (const digit of ['b', 'c', 'd', 'e']) {
-    const failure = digit === 'd' ? { FAIL_SMOKE: '1' } : { FAIL_UP: '1' };
-    assert.notEqual(f.run(digit.repeat(40), failure).status, 0);
-    // Later failed archives can have directory mtimes newer than the last success.
-    utimesSync(join(f.releases, digit.repeat(40)), 2000000000, 2000000000);
-    assert(existsSync(join(f.releases, 'a'.repeat(40))));
-  }
-  assert.equal(f.run('f'.repeat(40)).status, 0);
-  assert.deepEqual(readdirSync(f.releases).filter((name) => /^[a-f0-9]{40}$/.test(name)).sort(), [
-    'a'.repeat(40), 'f'.repeat(40),
-  ]);
+  f.config.services.postgres = { image: 'postgres' };
+  writeFileSync(f.currentConfig, JSON.stringify(f.config));
+  assert.notEqual(f.run().status, 0);
+  assert.doesNotMatch(f.calls(), / (build|up) /);
 });
 
-test('rejects_missing_archive_and_incomplete_configuration_before_up', (t) => {
+test('rejects runtime config permissions broader than 0600', (t) => {
   const f = fixture(t);
-  const absent = f.run(sha, {}, join(f.root, 'absent.tar.gz'));
-  assert.notEqual(absent.status, 0); assert.match(absent.stderr, /archive/);
+  chmodSync(f.currentConfig, 0o644);
+  assert.notEqual(f.run().status, 0);
+  assert.doesNotMatch(f.calls(), / (build|up) /);
+});
+
+test('rejects invalid SHAs before calling Docker', (t) => {
+  const f = fixture(t);
+  assert.notEqual(f.run('../../escape').status, 0);
   assert.equal(f.calls(), '');
-  const incomplete = f.run(sha, { FAIL_CONFIG: '1' });
-  assert.notEqual(incomplete.status, 0); assert.match(incomplete.stderr, /configuration/);
-  assert.doesNotMatch(f.calls(), / up /);
 });
 
-test('rejects_archive_traversal', (t) => {
+test('rejects archive traversal before building images', (t) => {
   const f = fixture(t);
   const malicious = join(f.root, 'malicious.tar');
   assert.equal(spawnSync('python3', ['-c', `import tarfile,io,sys
 with tarfile.open(sys.argv[1], 'w') as t:
  m=tarfile.TarInfo('../escape'); m.size=1; t.addfile(m,io.BytesIO(b'x'))`, malicious]).status, 0);
-  const result = f.run(sha, {}, malicious);
-  assert.notEqual(result.status, 0); assert.match(result.stderr, /archive/);
-  assert(!existsSync(join(f.releases, 'escape')));
-  assert.equal(f.calls(), '');
+  assert.notEqual(f.run(revision, {}, malicious).status, 0);
+  assert.doesNotMatch(f.calls(), / (build|up) /);
 });

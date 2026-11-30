@@ -1,76 +1,51 @@
 ## Purpose
 
-Определяет безопасный и повторяемый деплой тестового стенда partner-portal на vm-neshin-test.simbirsoft через GitHub Actions и Docker Compose.
+Определяет повторяемую доставку партнёрского портала на `vm-neshin-test.simbirsoft:8088`.
 
 ## ADDED Requirements
 
-### Requirement: Staging разворачивается только доверенным workflow
+### Requirement: Стенд получает проверенный релиз из master
 
-Система SHALL разворачивать staging только workflow-ом GitHub Actions, запущенным для main или вручную для commit SHA, достижимого из main, и выполняемым на self-hosted runner в корпоративной сети. Workflow SHALL сериализовать запуски и MUST NOT разворачивать pull request или feature branch.
+Workflow GitHub Actions SHALL запускаться при push в `master` и вручную из `master` для полного SHA текущей вершины `origin/master`. Workflow SHALL сериализовать доставки и выполнять обязательный e2e для выбранного SHA перед подключением к VM.
 
-#### Scenario: Новый коммит в main
+#### Scenario: Готовый релиз
 
-- **WHEN** новый коммит попадает в main
-- **THEN** staging workflow SHALL передать этот commit на VM, запустить Compose и дождаться готовности сервисов
+- **WHEN** выбранный SHA совпадает с вершиной `origin/master` и проверки проходят
+- **THEN** job на self-hosted Linux runner SHALL доставить этот SHA на `8088`
 
-#### Scenario: Ручной повтор предыдущей версии
+#### Scenario: SHA или проверки не подходят для доставки
 
-- **WHEN** уполномоченный оператор запускает workflow вручную с commit SHA
-- **THEN** workflow SHALL развернуть именно этот SHA и SHALL сообщить результат health-проверки
+- **WHEN** SHA не совпадает с вершиной `origin/master` или e2e завершается с ошибкой
+- **THEN** workflow MUST NOT запрашивать обновление VM
 
-#### Scenario: Ручной запуск для незащищённой ветки
+### Requirement: Runtime-конфигурация отделена от архива
 
-- **WHEN** оператор указывает commit SHA, не достижимый из main
-- **THEN** deployment job SHALL завершиться до передачи релиза на VM
+VM SHALL принимать по SSH только команду запроса проверенного SHA, самостоятельно проверять успешный job `verify` в релизном workflow для этого SHA и сверять текущую вершину `master` и формировать архив на своей стороне. Архив SHALL содержать отслеживаемые исходники портала без runtime env, локальных зависимостей, Git metadata, сборок и тестовых отчётов. Runtime-конфигурация SHALL храниться на VM с правами `0600`. Секреты MUST NOT попадать в архив, артефакты или диагностический вывод.
 
-#### Scenario: Запуск из pull request
+#### Scenario: Некорректные предусловия
 
-- **WHEN** workflow вызывается для pull request или feature branch
-- **THEN** deployment job SHALL NOT запуститься
+- **WHEN** активная конфигурация отсутствует, её структура или режим доступа неверны либо pinned SSH host key не совпадает
+- **THEN** доставка SHALL остановиться до обновления контейнеров
 
-### Requirement: Релиз и runtime-конфигурация разделены
+### Requirement: Обновление сохраняет рабочие данные и настройки 8088
 
-Релиз SHALL передаваться на VM отдельным архивом исходников приложения без `.env`, `.env.*`, Git metadata, зависимостей, результатов сборки и тестовых отчётов. Runtime secrets SHALL читаться Compose с защищённого файла на VM и MUST NOT попадать в Git, архив релиза, Actions logs или артефакты.
+Доставка SHALL менять только образы frontend, backend и MCP в Compose-проекте `par-1-diagnostic`. Порты, аутентификация, сеть, PostgreSQL, MinIO и ClamAV SHALL сохраняться.
 
-#### Scenario: Runtime env отсутствует
+#### Scenario: Проверка успешного обновления
 
-- **WHEN** deploy script не находит обязательный runtime env-файл или не может его прочитать
-- **THEN** script SHALL завершиться до запуска или изменения контейнеров и SHALL вывести безопасное сообщение без значений секретов
+- **WHEN** контейнеры приложения проходят Compose readiness
+- **THEN** доставка SHALL проверить ответ главной страницы и HTTP 401 защищённого API без сессии
 
-#### Scenario: SSH host key не совпадает
+#### Scenario: Ошибка активации
 
-- **WHEN** fingerprint VM отличается от pinned known_hosts из staging Environment
-- **THEN** workflow SHALL остановиться до передачи релиза
+- **WHEN** Compose readiness или HTTP-проверка завершается с ошибкой
+- **THEN** скрипт SHALL попытаться вернуть предыдущую конфигурацию приложения и SHALL завершиться с ошибкой, сохраняя тома
 
-### Requirement: Стенд работает в Docker Compose с сохранением данных
+### Requirement: Постоянный тестовый стенд использует порт 8088
 
-Staging SHALL запускать frontend, backend, MCP, PostgreSQL, MinIO и ClamAV в Docker Compose. Backend, PostgreSQL, MCP и ClamAV SHALL быть доступны только во внутренней сети Compose; MinIO SHALL NOT быть опубликован на внешнем интерфейсе. Доступный снаружи frontend SHALL иметь настраиваемый bind address и порт. PostgreSQL и MinIO data SHALL храниться в именованных томах с фиксированным Compose project name.
+Постоянный тестовый экземпляр портала SHALL быть доступен на `8088`. Отдельные Docker Compose-окружения e2e SHALL использовать собственные порты, независимые данные и тестовые настройки.
 
-#### Scenario: Успешное обновление приложения
+#### Scenario: Вывод отдельного экземпляра
 
-- **WHEN** релиз успешно развёрнут
-- **THEN** контейнеры SHALL пройти настроенные healthcheck-и, frontend SHALL ответить на smoke-запрос, а существующие именованные тома SHALL остаться подключёнными
-
-#### Scenario: Неуспешный healthcheck
-
-- **WHEN** контейнер не становится healthy или frontend smoke-запрос завершается ошибкой
-- **THEN** workflow SHALL завершиться с ошибкой, SHALL показать состояние сервисов и healthcheck-ов без сырых application logs и MUST NOT удалять именованные data volumes
-
-#### Scenario: Повторный деплой
-
-- **WHEN** повторно запускается тот же или предыдущий commit SHA
-- **THEN** Compose SHALL использовать тот же project name и SHALL повторно подключить staging data volumes
-
-### Requirement: Staging не включает внешнюю аутентификацию без HTTPS-конфигурации
-
-Первоначальная staging-конфигурация SHALL оставлять Yandex ID и LDAP выключенными. Внешняя аутентификация MAY быть включена только после настройки HTTPS callback URL и runtime credentials вне Git; cookie security SHALL соответствовать TLS-конфигурации.
-
-#### Scenario: TLS и credentials не настроены
-
-- **WHEN** стенд развёрнут без HTTPS endpoint и OAuth/LDAP credentials
-- **THEN** Yandex ID и LDAP SHALL оставаться выключенными, а workflow SHALL не требовать production credentials
-
-#### Scenario: Внешняя аутентификация включена
-
-- **WHEN** оператор включает Yandex ID или LDAP для staging
-- **THEN** callback URI и endpoint SHALL использовать HTTPS, secrets SHALL поступать только из runtime env на VM, а cookie SHALL иметь Secure-флаг
+- **WHEN** проверена активация релиза на `8088`
+- **THEN** прежний стенд `18088` SHALL быть остановлен с сохранением его томов

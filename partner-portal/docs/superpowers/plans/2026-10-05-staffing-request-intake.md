@@ -1,5 +1,7 @@
 # План реализации заявок на специалистов
 
+Исторический материал. Текущий процесс использует `dev` для интеграции и `master` для релизов. [Доставка на 8088](../../../deploy/staging/README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Цель:** Дать одобренному партнёру рабочую форму создания заявки на специалиста, серверное сохранение и список собственных заявок.

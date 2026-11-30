@@ -1,5 +1,7 @@
 # MCP-сервис для партнёров — план реализации
 
+Исторический материал. Текущий процесс использует `dev` для интеграции и `master` для релизов. [Доставка на 8088](../../../deploy/staging/README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Дать партнёрам возможность управлять MCP API-ключами в кабинете и выполнять через отдельный MCP Docker-сервис все уже реализованные партнёрские backend операции.

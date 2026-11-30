@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runtime secrets are read by Compose only; never source or print the env file.
+# Change only the application images of the live 8088 Compose project.
 set -euo pipefail
 set +x
 umask 077
@@ -8,95 +8,124 @@ fail() { printf '%s\n' "$1" >&2; exit 1; }
 [[ $# == 2 ]] || fail 'Usage: deploy.sh <40-character SHA> <archive>'
 sha=$1
 archive=$2
-[[ $sha =~ ^[0-9a-f]{40}$ ]] || fail 'Invalid SHA: expected 40 lowercase hexadecimal characters'
+[[ $sha =~ ^[0-9a-f]{40}$ ]] || fail 'Invalid SHA'
 [[ -f $archive && -r $archive ]] || fail 'Release archive is missing or unreadable'
-# Resolve before changing into the release directory.
-archive=$(cd -- "$(dirname -- "$archive")" && pwd)/$(basename -- "$archive")
-runtime_env="$HOME/.config/partner-portal/staging.env"
-[[ -f $runtime_env && -r $runtime_env && ! -L $runtime_env ]] || fail 'Required runtime env file is missing or unreadable'
-python3 - "$runtime_env" <<'PY' >/dev/null 2>&1 || fail 'Required runtime env must be owned by deployment user with mode 0600'
-import os, stat, sys
-s = os.stat(sys.argv[1])
-if s.st_uid != os.getuid() or stat.S_IMODE(s.st_mode) != 0o600:
-    raise ValueError("unsafe env permissions")
-PY
 
-releases=${STAGING_RELEASES_DIR:-/opt/partner-portal/releases}
-[[ $releases == /* && ! -L $releases ]] || fail 'Release directory must be an absolute directory, not a symlink'
-mkdir -p -- "$releases"
-# Serialize manual invocations too. A stale lock after SIGKILL needs operator review.
-lock="$releases/.deploy-lock"
-mkdir -- "$lock" 2>/dev/null || fail 'Another deployment is running (or a stale deployment lock exists)'
+runtime="$HOME/.config/partner-portal/runtime-8088"
+project=par-1-diagnostic
+services=(frontend backend mcp)
+[[ -d $runtime/configs && -d $runtime/releases ]] || fail 'Missing runtime configuration for 8088'
+lock="$runtime/.deploy-lock"
+mkdir -- "$lock" 2>/dev/null || fail 'Another 8088 deployment is running or left a lock'
 staging=''
+activation_pending=0
+activate=(up --no-build --no-deps --detach --wait --wait-timeout 120)
 cleanup() {
+  local result=$?
+  trap - EXIT
+  trap '' HUP INT TERM
+  if (( activation_pending )); then
+    if "${old_compose[@]}" "${activate[@]}" "${services[@]}" >/dev/null 2>&1 && smoke; then
+      printf '%s\n' 'Previous 8088 application release restored' >&2
+    else
+      printf '%s\n' 'Previous 8088 application release could not be verified' >&2
+    fi
+  fi
   [[ -z $staging ]] || rm -rf -- "$staging"
-  rmdir -- "$lock" 2>/dev/null || true
+  rmdir -- "$lock"
+  exit "$result"
 }
 trap cleanup EXIT
+trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
-release="$releases/$sha"
-[[ ! -L $release ]] || fail 'Release directory must not be a symlink'
-if [[ ! -d $release ]]; then
-  staging=$(mktemp -d "$releases/.extract-XXXXXXXX")
-  # Validate the entire archive before extracting anything; links/devices and
-  # runtime env files are forbidden. Python avoids tar's path traversal pitfalls.
-  python3 - "$archive" "$staging" <<'PY' >/dev/null 2>&1 || fail 'Invalid release archive'
-import pathlib, sys, tarfile
-with tarfile.open(sys.argv[1]) as archive:
-    members = archive.getmembers()
-    for member in members:
-        path = pathlib.PurePosixPath(member.name)
-        if path.is_absolute() or '..' in path.parts or not (member.isdir() or member.isfile()):
-            raise ValueError("unsafe archive member")
-        if any(part == '.env' or (part.startswith('.env.') and not part.endswith('.example')) for part in path.parts):
-            raise ValueError("runtime env in archive")
-    archive.extractall(sys.argv[2], members=members)
-if not pathlib.Path(sys.argv[2], 'compose.yaml').is_file():
-    raise ValueError("missing compose.yaml")
-PY
-  mv -- "$staging" "$release"
-  staging=''
-fi
-[[ -f $release/compose.yaml ]] || fail 'Release archive must contain compose.yaml at its root'
-cd -- "$release"
-compose=(docker compose --project-name partner-portal-staging --env-file "$runtime_env" --file "$release/compose.yaml")
-health_status() {
-  # Only service/state/health: no logs, commands, env or arbitrary error output.
-  "${compose[@]}" ps --all --format 'table {{.Service}}\t{{.State}}\t{{.Health}}' 2>/dev/null || true
+
+labels=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}{{println}}{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$project-frontend-1" 2>/dev/null) ||
+  fail 'Cannot identify the active 8088 release'
+previous_config=${labels%%$'\n'*}
+previous_release=${labels#*$'\n'}
+[[ $previous_config == "$runtime/configs/"*.json && -d $previous_release && $previous_release == "$runtime/releases/"* ]] ||
+  fail 'Unexpected path in the active 8088 release labels'
+
+release="$runtime/releases/$sha"
+config="$runtime/configs/$sha.json"
+smoke() {
+  local response
+  curl --fail --silent --output /dev/null --connect-timeout 5 --max-time 15 --retry 3 --retry-delay 2 "http://127.0.0.1:8088/" &&
+    response=$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 "http://127.0.0.1:8088/api/v1/partners/me") &&
+    [[ $response == 401 ]]
 }
-"${compose[@]}" config --quiet >/dev/null 2>&1 || fail 'Invalid runtime configuration; containers were not changed'
-if ! "${compose[@]}" up --build --detach --wait >/dev/null 2>&1; then
-  health_status
-  fail 'Deployment failed readiness checks'
-fi
-binding=$("${compose[@]}" port frontend 80 2>/dev/null) || { health_status; fail 'Cannot determine frontend smoke address'; }
-# Resolve the published address rather than executing/parsing the runtime env.
-host=${binding%:*}
-port=${binding##*:}
-[[ $host != 0.0.0.0 ]] || host=127.0.0.1
-[[ $host != '[::]' && $host != '::' ]] || host='[::1]'
-if [[ ! $port =~ ^[0-9]+$ ]] || ! curl --fail --silent --output /dev/null --connect-timeout 5 --max-time 15 --retry 5 --retry-delay 2 "http://$host:$port/" >/dev/null 2>&1; then
-  health_status
-  fail 'Frontend smoke check failed'
-fi
-# Keep current plus three previous successful activations; failed attempts
-# must never displace a known-good rollback release.
-# Only release directories are touched; Docker owns and preserves data volumes.
-python3 - "$releases" "$sha" <<'PY' >/dev/null 2>&1 || { health_status; fail 'Release is running but old release cleanup failed'; }
-import pathlib, re, shutil, sys
-root = pathlib.Path(sys.argv[1])
-current = root / sys.argv[2]
-successes = root / '.successful-releases'
-successes.mkdir(exist_ok=True)
-# Record success separately from archive-controlled release directory mtimes.
-(successes / current.name).touch()
-previous = [p for p in root.iterdir() if p.name != current.name and re.fullmatch('[0-9a-f]{40}', p.name) and not p.is_symlink() and p.is_dir()]
-known_good = sorted((p for p in previous if (successes / p.name).is_file()), key=lambda p: (successes / p.name).stat().st_mtime_ns, reverse=True)
-keep = {p.name for p in known_good[:3]}
-for directory in previous:
-    if directory.name not in keep:
-        shutil.rmtree(directory)
-        (successes / directory.name).unlink(missing_ok=True)
+
+staging=$(mktemp -d "$runtime/releases/.extract-XXXXXXXX")
+python3 - "$archive" "$staging" "$previous_config" "$sha" "$project" <<'PY' >/dev/null 2>&1 || fail 'Invalid release archive or 8088 runtime configuration'
+import json
+import os
+from pathlib import Path, PurePosixPath
+import stat
+import sys
+import tarfile
+
+archive, staging, config, revision, project = sys.argv[1:]
+staging = Path(staging)
+config = Path(config)
+mode = config.lstat()
+if mode.st_uid != os.getuid() or not stat.S_ISREG(mode.st_mode) or stat.S_IMODE(mode.st_mode) != 0o600:
+    raise ValueError("runtime config must be a regular file owned by the deployment user with mode 0600")
+
+document = json.loads(config.read_text())
+services = document["services"]
+if document.get("name") != project or set(services) != {"frontend", "backend", "mcp"}:
+    raise ValueError("unexpected Compose project or application services")
+if not document.get("networks") or any(not network.get("external") for network in document["networks"].values()):
+    raise ValueError("the 8088 application must use the existing external network")
+if not any(str(port.get("published")) == "8088" and port.get("target") == 80
+           for port in services["frontend"]["ports"]):
+    raise ValueError("expected the published 8088 frontend")
+for name, service in services.items():
+    if "build" in service:
+        raise ValueError("unexpected build configuration in active runtime")
+    service["image"] = f"partner-portal-8088-{name}:{revision}"
+
+source = staging / "source"
+source.mkdir()
+with tarfile.open(archive) as payload:
+    members = payload.getmembers()
+    for member in members:
+        path = PurePosixPath(member.name)
+        if path.is_absolute() or ".." in path.parts or not (member.isfile() or member.isdir()):
+            raise ValueError("unsafe archive member")
+        if any(part.startswith(".env") and not part.endswith(".example") for part in path.parts):
+            raise ValueError("runtime env in archive")
+    payload.extractall(source, members=members)
+for dockerfile in ("Dockerfile", "backend/Dockerfile", "mcp-server/Dockerfile"):
+    if not (source / dockerfile).is_file():
+        raise ValueError("missing Dockerfile")
+(staging / "config.json").write_text(json.dumps(document) + "\n")
 PY
-printf 'Staging release %s is ready\n' "$sha"
+
+old_compose=(docker compose --project-name "$project" --project-directory "$previous_release" --file "$previous_config")
+if [[ $previous_config == "$config" && $previous_release == "$release" ]]; then
+  "${old_compose[@]}" "${activate[@]}" "${services[@]}" >/dev/null 2>&1 && smoke ||
+    fail 'The selected 8088 release failed readiness checks'
+  printf '8088 already runs %s\n' "$sha"
+  exit 0
+fi
+
+docker build --tag "partner-portal-8088-frontend:$sha" "$staging/source" >/dev/null 2>&1 ||
+  fail '8088 frontend image build failed'
+docker build --tag "partner-portal-8088-backend:$sha" "$staging/source/backend" >/dev/null 2>&1 ||
+  fail '8088 backend image build failed'
+docker build --tag "partner-portal-8088-mcp:$sha" --file "$staging/source/mcp-server/Dockerfile" "$staging/source" >/dev/null 2>&1 ||
+  fail '8088 MCP image build failed'
+
+[[ ! -L $release ]] || fail 'Unsafe 8088 release directory'
+[[ -d $release ]] || mv -- "$staging/source" "$release"
+mv -f -- "$staging/config.json" "$config"
+compose=(docker compose --project-name "$project" --project-directory "$release" --file "$config")
+"${compose[@]}" config --quiet >/dev/null 2>&1 || fail 'Invalid 8088 Compose configuration'
+activation_pending=1
+if ! "${compose[@]}" "${activate[@]}" "${services[@]}" >/dev/null 2>&1 || ! smoke; then
+  fail '8088 deployment failed'
+fi
+activation_pending=0
+printf '8088 release %s is ready\n' "$sha"

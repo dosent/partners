@@ -17,8 +17,10 @@ function validateRules(rules) {
   if (!conditions.some((condition) => /\$CI_PIPELINE_SOURCE\s*==\s*"merge_request_event"/.test(condition))) {
     ruleErrors.push('rules must include merge request pipelines ($CI_PIPELINE_SOURCE == "merge_request_event").');
   }
-  if (!conditions.some((condition) => /\$CI_COMMIT_BRANCH\s*==\s*"main"/.test(condition))) {
-    ruleErrors.push('rules must include the main branch ($CI_COMMIT_BRANCH == "main").');
+  for (const branch of ['dev', 'master']) {
+    if (!conditions.some((condition) => condition.match(/\$CI_COMMIT_BRANCH\s*==\s*"([^"]+)"/)?.[1] === branch)) {
+      ruleErrors.push(`rules must include the ${branch} branch.`);
+    }
   }
   if (!conditions.some((condition) => /\$CI_COMMIT_BRANCH\b/.test(condition))) {
     ruleErrors.push('rules must include branch pipelines ($CI_COMMIT_BRANCH).');
@@ -71,10 +73,10 @@ if (errors.length > 0) {
     { if: '$CI_PIPELINE_SOURCE == "merge_request_event"' },
     { if: '$CI_COMMIT_BRANCH' },
   ]);
-  if (!incompleteRules.some((error) => error.includes('main branch'))) {
-    console.error('ERROR: Negative rules check did not reject a missing main-branch rule.');
+  if (!incompleteRules.some((error) => error.includes('master branch'))) {
+    console.error('ERROR: Negative rules check did not reject a missing master-branch rule.');
     process.exitCode = 1;
   } else {
-    console.log('Negative check passed: a missing main-branch rule is rejected.');
+    console.log('Negative check passed: a missing master-branch rule is rejected.');
   }
 }

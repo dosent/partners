@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import test from 'node:test';
 import { parseEnv } from 'node:util';
 import { parse } from 'yaml';
@@ -78,7 +79,7 @@ function workflow() {
   return parse(readFileSync(workflowPath, 'utf8'));
 }
 function step(id) {
-  const result = workflow().jobs.deploy.steps.find((entry) => entry.id === id);
+  const result = Object.values(workflow().jobs).flatMap((job) => job.steps).find((entry) => entry.id === id);
   assert.ok(result?.run, `workflow must provide executable ${id} step`);
   return result;
 }
@@ -95,7 +96,7 @@ function git(cwd, ...args) {
 function repository(t) {
   const root = mkdtempSync(join(tmpdir(), 'staging-workflow-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  git(root, 'init', '--initial-branch=main');
+  git(root, 'init', '--initial-branch=master');
   git(root, 'config', 'user.email', 'fixture@example.invalid');
   git(root, 'config', 'user.name', 'Workflow fixture');
   const files = {
@@ -121,44 +122,52 @@ function repository(t) {
   }
   // Local Git metadata is never part of a committed source tree.
   git(root, 'add', '--force', '.');
-  git(root, 'commit', '-m', 'fixture main');
+  git(root, 'commit', '-m', 'fixture master');
   const sha = git(root, 'rev-parse', 'HEAD');
-  git(root, 'update-ref', 'refs/remotes/origin/main', sha);
+  git(root, 'update-ref', 'refs/remotes/origin/master', sha);
   return { root, sha };
 }
 
-test('workflow_accepts_only_main_push_and_manual_sha_on_staging_runner', () => {
+test('workflow_accepts_only_master_push_and_manual_sha_on_staging_runner', () => {
   const config = workflow();
   assert.deepEqual(Object.keys(config.on).sort(), ['push', 'workflow_dispatch']);
-  assert.deepEqual(config.on.push.branches, ['main']);
+  assert.deepEqual(config.on.push.branches, ['master']);
   assert.equal(config.on.workflow_dispatch.inputs.sha.required, true);
   assert.equal(config.on.workflow_dispatch.inputs.sha.type, 'string');
   assert.deepEqual(config.jobs.deploy['runs-on'], ['self-hosted', 'linux', 'staging']);
   assert.equal(config.jobs.deploy.environment, 'staging');
-  assert.match(config.jobs.deploy.if, /github\.ref == 'refs\/heads\/main'/);
+  assert.equal(config.jobs.deploy.needs, 'verify');
+  const verifySteps = config.jobs.verify.steps;
+  assert.equal(verifySteps.find((entry) => entry.uses?.startsWith('actions/checkout@')).with.ref, '${{ github.sha }}');
+  assert.match(verifySteps.map((entry) => entry.run ?? '').join('\n'), /npm run test:e2e/);
+  const currentChecks = verifySteps.findIndex((entry) => entry.run?.includes('npm run test:staging-deploy'));
+  const historicalCheckout = verifySteps.findIndex((entry) => entry.run?.includes('git checkout --detach'));
+  assert(currentChecks >= 0 && currentChecks < historicalCheckout);
+  assert.match(config.jobs.deploy.if, /github\.ref == 'refs\/heads\/master'/);
   assert.match(config.jobs.deploy.if, /github\.event_name == 'push'/);
   assert.match(config.jobs.deploy.if, /github\.event_name == 'workflow_dispatch'/);
-  assert.equal(config.concurrency.group, 'partner-portal-staging');
+  assert.equal(config.concurrency.group, 'partner-portal-8088');
   assert.equal(config.concurrency['cancel-in-progress'], false);
   assert.deepEqual(config.permissions, { contents: 'read' });
-  const checkout = config.jobs.deploy.steps.find((entry) => entry.uses?.startsWith('actions/checkout@'));
-  assert.equal(checkout.with.ref, 'main');
-  assert.equal(checkout.with['fetch-depth'], 0);
-  assert.equal(checkout.with['persist-credentials'], false);
+  assert.equal(verifySteps[0].with['fetch-depth'], 0);
+  assert.equal(verifySteps[0].with['persist-credentials'], false);
+  assert.equal(config.jobs.deploy.steps.some((entry) => entry.uses?.startsWith('actions/checkout@')), false);
 });
 
-test('workflow_rejects_invalid_unknown_and_non_main_sha_before_delivery', (t) => {
+test('workflow_rejects_invalid_unknown_and_non_master_sha_before_delivery', (t) => {
   const { root, sha } = repository(t);
   const script = step('select').run;
   const output = join(root, 'output');
   const accepted = shell(script, root, { REQUESTED_SHA: sha, GITHUB_OUTPUT: output });
   assert.equal(accepted.status, 0, accepted.stderr);
   assert.equal(readFileSync(output, 'utf8'), `sha=${sha}\n`);
+  git(root, 'tag', '-a', 'annotated', '-m', 'tag object', sha);
+  const tagObject = git(root, 'rev-parse', 'refs/tags/annotated');
   git(root, 'checkout', '-b', 'feature');
   writeFileSync(join(root, 'feature.txt'), 'feature only');
   git(root, 'add', 'feature.txt');
-  git(root, 'commit', '-m', 'not main');
-  for (const requested of ['main', 'f'.repeat(40), `${sha}; touch injected`, git(root, 'rev-parse', 'HEAD')]) {
+  git(root, 'commit', '-m', 'not master');
+  for (const requested of [tagObject, 'master', 'f'.repeat(40), `${sha}; touch injected`, git(root, 'rev-parse', 'HEAD')]) {
     rmSync(output, { force: true });
     const rejected = shell(script, root, { REQUESTED_SHA: requested, GITHUB_OUTPUT: output });
     assert.notEqual(rejected.status, 0, `must reject ${requested}`);
@@ -167,123 +176,71 @@ test('workflow_rejects_invalid_unknown_and_non_main_sha_before_delivery', (t) =>
   }
 });
 
-test('workflow_packages_selected_git_tree_without_env_dependencies_or_artifacts', (t) => {
-  const { root, sha } = repository(t);
-  const temp = join(root, 'runner-temp');
-  mkdirSync(temp);
-  // Local changes and untracked files must never enter a release.
-  writeFileSync(join(root, 'partner-portal/src/app.js'), 'local change');
-  writeFileSync(join(root, 'partner-portal/untracked.txt'), 'local file');
-  const result = shell(step('package').run, root, { RELEASE_SHA: sha, RUNNER_TEMP: temp });
-  assert.equal(result.status, 0, result.stderr);
-  const archive = join(temp, 'staging-package/release.tar.gz');
-  const listing = spawnSync('tar', ['-tzf', archive], { encoding: 'utf8' });
-  assert.equal(listing.status, 0, listing.stderr);
-  const files = listing.stdout.trim().split('\n').filter((name) => !name.endsWith('/')).sort();
-  assert.deepEqual(files, ['.env.example', '.env.staging.example', 'compose.yaml', 'deploy/staging/deploy.sh', 'src/app.js']);
-  assert.equal(spawnSync('tar', ['-xOzf', archive, 'src/app.js'], { encoding: 'utf8' }).stdout, 'portal');
-  assert.equal(readFileSync(join(temp, 'staging-package/deploy.sh'), 'utf8'), '#!/bin/bash\nexit 0\n');
-});
-
-test('workflow_uses_environment_ssh_credentials_and_safe_diagnostics', () => {
+test('workflow submits only the verified SHA through the restricted runner connection', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'staging-delivery-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const log = join(root, 'ssh-calls');
+  writeFileSync(join(root, 'ssh'), '#!/bin/bash\nprintf "%s\\n" "$*" > "$SSH_CALLS"\n', { mode: 0o700 });
   const delivery = step('deliver');
   assert.deepEqual(delivery.env, {
-    RELEASE_SHA: '${{ steps.select.outputs.sha }}',
-    STAGING_HOST: '${{ vars.STAGING_HOST }}', STAGING_USER: '${{ vars.STAGING_USER }}',
-    STAGING_SSH_PRIVATE_KEY: '${{ secrets.STAGING_SSH_PRIVATE_KEY }}',
-    STAGING_KNOWN_HOSTS: '${{ secrets.STAGING_KNOWN_HOSTS }}',
+    RELEASE_SHA: '${{ needs.verify.outputs.sha }}',
+    RUN_ID: '${{ github.run_id }}',
+    RUN_ATTEMPT: '${{ github.run_attempt }}',
   });
-  const scripts = workflow().jobs.deploy.steps.map((entry) => entry.run ?? '').join('\n');
-  assert.doesNotMatch(scripts, /set\s+-[^\n]*x|ssh-keyscan|StrictHostKeyChecking=(?:no|accept-new)|docker\s+(?:compose\s+)?(?:logs|inspect)|printenv|upload-artifact|cat\s+[^\n]*(?:staging\.env|known_hosts|private_key)/);
-  assert.match(delivery.run, /set \+x/);
-  assert.match(delivery.run, /StrictHostKeyChecking=yes/);
-  assert.match(delivery.run, /UserKnownHostsFile=/);
-  assert.match(delivery.run, /GlobalKnownHostsFile=\/dev\/null/);
-  assert.match(delivery.run, /IdentitiesOnly=yes/);
-  assert.match(delivery.run, /::add-mask::/);
-  assert.match(delivery.run, /trap cleanup EXIT/);
-  for (const entry of workflow().jobs.deploy.steps.filter((entry) => entry.run)) {
-    const syntax = spawnSync('bash', ['-n'], { input: entry.run, encoding: 'utf8' });
-    assert.equal(syntax.status, 0, `${entry.id}: ${syntax.stderr}`);
-  }
+  const sha = 'a'.repeat(40);
+  const env = { PATH: `${root}:${process.env.PATH}`, SSH_CALLS: log, RUN_ID: '42', RUN_ATTEMPT: '1' };
+  const invalid = shell(delivery.run, root, { ...env, RELEASE_SHA: sha + '; false' });
+  assert.notEqual(invalid.status, 0);
+  assert.equal(existsSync(log), false);
+  const result = shell(delivery.run, root, { ...env, RELEASE_SHA: sha });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(log, 'utf8').trim(), '-F /run/portal-deploy/ssh_config portal-8088 release-8088 ' + sha + ' 42 1');
 });
 
-test('workflow_cleans_ssh_secrets_and_transfer_directory_on_ssh_failure', (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'staging-ssh-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const bin = join(root, 'bin');
-  mkdirSync(bin);
-  const calls = join(root, 'calls');
-  writeFileSync(join(bin, 'ssh'), `#!/bin/bash\nprintf '%s\\n' "$*" >> "$SSH_CALLS"\nexit 255\n`, { mode: 0o700 });
-  writeFileSync(join(bin, 'scp'), '#!/bin/bash\nexit 98\n', { mode: 0o700 });
-  const result = shell(step('deliver').run, root, {
-    PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: root,
-    RELEASE_SHA: 'a'.repeat(40), STAGING_HOST: 'staging.example.invalid', STAGING_USER: 'deploy',
-    STAGING_SSH_PRIVATE_KEY: 'fixture-private-material', STAGING_KNOWN_HOSTS: 'fixture-pinned-host', SSH_CALLS: calls,
+test('VM entry point packages only the current master with verified e2e evidence', async (t) => {
+  const { root, sha: previous } = repository(t);
+  const home = join(root, 'vm-home');
+  mkdirSync(home);
+  const record = join(home, 'archive-list');
+  writeFileSync(join(root, 'partner-portal/deploy/staging/deploy.sh'),
+    '#!/bin/bash\nprintf "%s\\n" "$1"\ntar -tzf "$2" > "$ARCHIVE_LIST"\n');
+  git(root, 'add', 'partner-portal/deploy/staging/deploy.sh');
+  git(root, 'commit', '-m', 'current master');
+  const sha = git(root, 'rev-parse', 'HEAD');
+  const entry = new URL('../deploy/staging/runner-entry.sh', import.meta.url).pathname;
+  const api = spawn(process.execPath, ['--input-type=module', '-e', `
+    import http from 'node:http';
+    http.createServer((req, res) => {
+      const run = req.url.match(/runs\\/(\\d+)/)?.[1];
+      const payload = req.url.includes('/jobs')
+        ? { jobs: [{ name: 'verify', conclusion: run === '2' ? 'failure' : 'success' }] }
+        : { head_sha: process.env.FIXTURE_SHA, head_branch: 'master', run_attempt: 1,
+            event: 'push', path: run === '3' ? '.github/workflows/other.yml' : '.github/workflows/deploy-staging.yml' };
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(payload));
+    }).listen(0, '127.0.0.1', function() { console.log(this.address().port); });
+  `], { env: { ...process.env, FIXTURE_SHA: sha } });
+  t.after(() => api.kill());
+  let startupError = '';
+  api.stderr.on('data', (chunk) => { startupError += chunk; });
+  const [port] = await Promise.race([
+    once(api.stdout, 'data'),
+    once(api, 'exit').then(([code]) => { throw new Error('Fixture API exited ' + code + ': ' + startupError); }),
+  ]);
+  const attempt = (command) => spawnSync('bash', [entry], {
+    encoding: 'utf8',
+    env: { ...process.env, HOME: home, PORTAL_RELEASE_REPOSITORY: root,
+      PORTAL_ACTIONS_API_URL: 'http://127.0.0.1:' + String(port).trim(),
+      SSH_ORIGINAL_COMMAND: command, ARCHIVE_LIST: record },
   });
-  assert.notEqual(result.status, 0);
-  assert.equal(readdirSync(root).some((name) => name.startsWith('staging-ssh.')), false);
-  const args = readFileSync(calls, 'utf8');
-  assert.match(args, /StrictHostKeyChecking=yes/);
-  assert.match(args, /UserKnownHostsFile=/);
-  assert.match(args, /GlobalKnownHostsFile=\/dev\/null/);
-  assert.doesNotMatch(args, /fixture-private-material|fixture-pinned-host/);
-  // add-mask workflow commands are consumed by GitHub; no ordinary output may expose secrets.
-  assert.doesNotMatch(result.stderr, /fixture-private-material|fixture-pinned-host/);
-  assert.doesNotMatch(result.stdout.split('\n').filter((line) => !line.startsWith('::add-mask::')).join('\n'), /fixture-private-material|fixture-pinned-host/);
-});
-
-test('workflow_deploys_exact_sha_and_removes_transferred_archive_after_success_or_failure', (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'staging-transfer-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const bin = join(root, 'bin');
-  mkdirSync(bin);
-  // Exercise the workflow's remote Bash body locally; replace only SSH transport.
-  writeFileSync(join(bin, 'ssh'), `#!/bin/bash
-set -euo pipefail
-while [[ $1 == -o || $1 == -i ]]; do shift 2; done
-[[ $1 == deploy@staging.example.invalid ]] || exit 97
-shift
-if [[ $1 == bash ]]; then
-  "$@"
-else
-  bash -c "$1"
-fi
-`, { mode: 0o700 });
-  writeFileSync(join(bin, 'scp'), `#!/bin/bash
-set -euo pipefail
-[[ $1 == -q ]] && shift
-while [[ $1 == -o || $1 == -i ]]; do shift 2; done
-transfer=\${3#*:}
-printf '%s\\n' "$transfer" > "$TRANSFER_RECORD"
-[[ \${FAIL_TRANSFER:-false} == false ]] || exit 96
-cp "$1" "$2" "$transfer"
-`, { mode: 0o700 });
-  const script = step('deliver').run;
-  for (const mode of ['success', 'transfer-failure', 'deploy-failure']) {
-    const runner = join(root, mode);
-    const packageDir = join(runner, 'staging-package');
-    mkdirSync(packageDir, { recursive: true });
-    writeFileSync(join(packageDir, 'release.tar.gz'), 'fixture archive');
-    writeFileSync(join(packageDir, 'deploy.sh'), `#!/bin/bash
-set -euo pipefail
-[[ $1 == aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ]]
-[[ $(cat "$2") == 'fixture archive' ]]
-printf 'deployed\\n' > "$DEPLOY_RECORD"
-exit "\${DEPLOY_RESULT:-0}"
-`);
-    const transferRecord = join(runner, 'transfer-record');
-    const deployRecord = join(runner, 'deploy-record');
-    const result = shell(script, root, {
-      PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: runner,
-      RELEASE_SHA: 'a'.repeat(40), STAGING_HOST: 'staging.example.invalid', STAGING_USER: 'deploy',
-      STAGING_SSH_PRIVATE_KEY: 'fixture-private-material', STAGING_KNOWN_HOSTS: 'fixture-pinned-host',
-      TRANSFER_RECORD: transferRecord, DEPLOY_RECORD: deployRecord,
-      FAIL_TRANSFER: String(mode === 'transfer-failure'), DEPLOY_RESULT: mode === 'deploy-failure' ? '42' : '0',
-    });
-    assert.equal(result.status === 0, mode === 'success', `${mode}: ${result.stderr}`);
-    assert.equal(existsSync(deployRecord), mode !== 'transfer-failure');
-    assert.equal(existsSync(readFileSync(transferRecord, 'utf8').trim()), false, `${mode} must remove VM archive directory`);
-    assert.equal(readdirSync(runner).some((name) => name.startsWith('staging-ssh.')), false);
+  for (const command of ['id', 'release-8088 ' + sha + '; id', 'release-8088 ' + previous + ' 1 1',
+    'release-8088 ' + sha + ' 2 1', 'release-8088 ' + sha + ' 3 1']) {
+    assert.notEqual(attempt(command).status, 0);
+    assert.equal(existsSync(record), false);
   }
+  const deployed = attempt('release-8088 ' + sha + ' 1 1');
+  assert.equal(deployed.status, 0, deployed.stderr);
+  assert.equal(deployed.stdout.trim(), sha);
+  const files = readFileSync(record, 'utf8').trim().split('\n').filter((name) => !name.endsWith('/')).sort();
+  assert.deepEqual(files, ['.env.example', '.env.staging.example', 'compose.yaml', 'deploy/staging/deploy.sh', 'src/app.js']);
 });

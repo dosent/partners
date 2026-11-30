@@ -13,14 +13,16 @@ partner-portal-e2e:
     DOCKER_TLS_CERTDIR: ""
     DOCKER_DRIVER: overlay2
     E2E_BASE_URL: http://docker:18088
+    E2E_MCP_URL: http://docker:18089/mcp
     PLAYWRIGHT_REPORT_DIR: playwright-report
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+    - if: '$CI_COMMIT_BRANCH == "master"'
     - if: '$CI_COMMIT_BRANCH'
   before_script:
     - apt-get update
-    - DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends docker.io docker-compose-v2
+    - DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends docker.io docker-compose-v2 openjdk-21-jdk-headless
     - docker info
     - cd partner-portal
     - npm ci
