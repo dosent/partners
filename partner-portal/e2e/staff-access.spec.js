@@ -1,4 +1,4 @@
-import { expect, test, loginAsStaff } from './support/fixtures.js';
+import { expect, test, loginAsStaff, updatePortalMode } from './support/fixtures.js';
 import { uniqueFixtureId } from './support/test-data.js';
 import { E2E_BASE_URL } from './support/base-url.js';
 
@@ -52,6 +52,9 @@ test('administrator grants a role and cannot remove bootstrap SYSTEM_ADMIN', asy
     expect(grantedSession.roles, 'granted staff session roles').toContain('PARTNER_MANAGER');
     expect(grantedSession.permissions, 'granted staff session permissions').toContain('partner.application.decide');
     await expect(grantedPage.getByRole('button', { name: 'Модерация заявок' })).toBeVisible();
+    await expect(grantedPage.getByRole('button', { name: 'Настройки портала' })).toHaveCount(0);
+    expect((await grantedContext.request.get('/api/v1/admin/portal-mode')).status()).toBe(403);
+    expect((await updatePortalMode(grantedContext.request, 'LANDING', 0)).status()).toBe(403);
 
     await page.getByLabel('Добавить или открыть логин').fill('ivan.neshin');
     await page.getByRole('button', { name: 'Добавить логин' }).click();

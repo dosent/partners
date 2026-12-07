@@ -56,11 +56,7 @@ async function registerAndApprovePartner(browser, staffPage, partner) {
       applicationId = found.length === 1 ? found[0] : undefined;
       return found.length;
     }).toBe(1);
-    const queueBack = staffPage.getByRole('button', { name: 'Очередь заявок' });
-    const openModeration = staffPage.getByRole('button', { name: 'Модерация заявок' });
-    if (await queueBack.isVisible().catch(() => false)) await queueBack.click();
-    else if (await openModeration.isVisible().catch(() => false)) await openModeration.click();
-    await expect(staffPage).toHaveURL('/staff/moderation');
+    await staffPage.goto('/staff/moderation');
     await staffPage.getByRole('button', { name: 'Обновить' }).click();
     await staffPage.getByRole('button', { name: new RegExp(applicationId) }).click();
     await expect(staffPage.getByRole('heading', { name: 'Физическое лицо' })).toBeVisible();

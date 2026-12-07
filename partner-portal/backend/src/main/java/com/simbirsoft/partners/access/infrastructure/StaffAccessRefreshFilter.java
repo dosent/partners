@@ -1,6 +1,7 @@
 package com.simbirsoft.partners.access.infrastructure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.simbirsoft.partners.access.api.PortalModeController;
 import com.simbirsoft.partners.access.application.StaffAccessService;
 import com.simbirsoft.partners.access.application.StaffPrincipal;
 import com.simbirsoft.partners.access.application.StaffRole;
@@ -50,7 +51,8 @@ public final class StaffAccessRefreshFilter extends OncePerRequestFilter {
     }
 
     private boolean allowedPendingRequest(HttpServletRequest request) {
-        return ("GET".equals(request.getMethod()) && SESSION.equals(request.getRequestURI()))
+        return ("GET".equals(request.getMethod()) && (SESSION.equals(request.getRequestURI())
+                || PortalModeController.PUBLIC_PATH.equals(request.getRequestURI())))
                 || ("POST".equals(request.getMethod()) && LOGOUT.equals(request.getRequestURI()));
     }
 }

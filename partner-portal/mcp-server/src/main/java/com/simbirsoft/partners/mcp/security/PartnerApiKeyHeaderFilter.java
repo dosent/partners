@@ -43,10 +43,13 @@ public class PartnerApiKeyHeaderFilter extends OncePerRequestFilter {
         if(request.getContentLengthLong()>maxRequestBytes) { fail(response,413,"REQUEST_TOO_LARGE","MCP request exceeds configured limit"); return; }
         String key=request.getHeader(HEADER);
         if(key==null||key.isBlank()) { fail(response,401,"UNAUTHORIZED","Partner API key required"); return; }
-        int status=backend.verifyPartnerKey(key);
-        if(status!=200) {
-            if(status==401||status==403) fail(response,401,"UNAUTHORIZED","Invalid partner API key");
-            else fail(response,503,"BACKEND_UNAVAILABLE","Partner authentication service unavailable");
+        var access = backend.verifyPartnerKey(key);
+        if (access != BackendApiClient.PartnerKeyAccess.ALLOWED) {
+            switch (access) {
+                case INVALID_KEY -> fail(response, 401, "UNAUTHORIZED", "Invalid partner API key");
+                case PARTNER_ACCESS_DISABLED -> fail(response, 403, "PARTNER_ACCESS_DISABLED", "Partner access is temporarily disabled");
+                default -> fail(response, 503, "BACKEND_UNAVAILABLE", "Partner authentication service unavailable");
+            }
             return;
         }
         request.setAttribute(REQUEST_ATTRIBUTE,key);

@@ -9,6 +9,7 @@ import com.simbirsoft.partners.shared.api.FieldValidationException;
 import java.time.Instant;
 import java.math.BigDecimal;
 import java.util.*;
+import com.simbirsoft.partners.access.application.PortalModeService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -25,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(CandidateAdminController.class) @Import(SecurityConfiguration.class)
 class CandidateAdminMockMvcTest {
     @Autowired MockMvc mvc;
+    @MockitoBean PortalModeService portalMode;
     @MockitoBean CandidateService service;
     @MockitoBean StaffAccessService staff;
     @MockitoBean PartnerApiKeyService apiKeys;

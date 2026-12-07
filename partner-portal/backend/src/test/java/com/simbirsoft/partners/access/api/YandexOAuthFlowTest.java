@@ -28,6 +28,9 @@ import com.simbirsoft.partners.localization.application.RegistrationContentStore
 import com.simbirsoft.partners.partner.application.ApprovedPartnerProfileSource;
 import com.simbirsoft.partners.partner.application.PartnerProfileStore;
 import com.simbirsoft.partners.partner.infrastructure.PartnerApplicationStore;
+import com.simbirsoft.partners.access.application.PortalModeStore;
+import com.simbirsoft.partners.access.application.PortalModeService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -52,6 +55,18 @@ import org.springframework.web.util.UriComponentsBuilder;
 @ActiveProfiles("auth-test")
 @AutoConfigureMockMvc
 class YandexOAuthFlowTest {
+
+    @MockitoBean(name = "jpaPortalModeStore")
+    private PortalModeStore portalModeStore;
+
+    @MockitoBean
+    private PortalModeService portalMode;
+
+    @BeforeEach
+    void useFullPortalMode() {
+        given(portalMode.partnerAccessEnabled()).willReturn(true);
+    }
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -150,10 +165,12 @@ class YandexOAuthFlowTest {
     }
 
     @Test
-    void partnerSessionEndpointRequiresAuthentication() throws Exception {
-        mockMvc.perform(get("/api/v1/auth/yandex/session"))
+    void anonymousSessionCheckDoesNotCreateAnHttpSession() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/v1/auth/yandex/session"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andReturn();
+        assertNull(result.getRequest().getSession(false));
     }
 
     @Test

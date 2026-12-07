@@ -14,6 +14,8 @@ import { RegistrationContentPage } from './admin/RegistrationContentPage';
 import { StaffLeadManagementPage } from './admin/StaffLeadManagementPage';
 import { StaffStaffingRequestsPage } from './admin/StaffStaffingRequestsPage';
 import { PublicLandingPage } from './public/PublicLandingPage';
+import { PublicPortalEntry } from './public/PublicPortalEntry';
+import { PortalSettingsPage } from './admin/PortalSettingsPage';
 import { PartnerLeadBoard } from './partner/PartnerLeadBoard';
 import { PartnerApiKeysSection } from './partner/PartnerApiKeysSection';
 import { StaffingRequestsPage } from './partner/StaffingRequestsPage';
@@ -150,20 +152,21 @@ function StaffPortal() {
  if(path==='/staff/staffing-requests')return <StaffStaffingRequestsPage session={session} onBack={()=>navigate('/staff')} onLogout={signOut}/>;
  if(path==='/staff/candidates')return <StaffCandidatesPage session={session} onBack={()=>navigate('/staff')} onLogout={signOut}/>;
  if(path==='/staff/registration-content')return <RegistrationContentPage session={session} onBack={()=>navigate('/staff')} onLogout={signOut}/>;
+ const canManagePortal=(session.permissions??[]).includes('portal.mode.manage');
+ if(path==='/staff/settings'&&canManagePortal)return <PortalSettingsPage onBack={()=>navigate('/staff')} onLogout={signOut}/>;
  const canManageAccess=(session.permissions??[]).includes('staff.access.manage');
  const canReadApplications=(session.permissions??[]).includes('partner.application.read');
  const canManageLocalization=(session.permissions??[]).includes('localization.manage');
  const canManageLeads=(session.permissions??[]).includes('lead.manage');
  const canManageCandidates=(session.permissions??[]).includes('candidate.manage');
  const canManageStaffing=(session.permissions??[]).includes('staffing.request.manage');
- return <div className="staff-app"><a className="staff-brand" href="/staff" onClick={event=>{event.preventDefault();navigate('/staff');}}><img src="/assets/logo.svg" alt="SimbirSoft"/><span>Партнёрский портал</span></a><main className="staff-main"><section className="staff-card staff-state-card"><span className="staff-icon"><ShieldCheck size={27}/></span><p className="staff-eyebrow">Вход выполнен</p><h1>Здравствуйте, {session.username}</h1><p className="staff-intro">Выберите доступный раздел портала.</p><div className="staff-home-actions">{canManageCandidates&&<CandidateNavigation onOpen={()=>navigate('/staff/candidates')}/>}{canManageLeads&&<button className="primary" onClick={()=>navigate('/staff/leads')}>Обработка лидов<ArrowRight size={18}/></button>}{canManageStaffing&&<button className="primary" onClick={()=>navigate('/staff/staffing-requests')}>Заявки на специалистов<ArrowRight size={18}/></button>}{canReadApplications&&<button className="primary" onClick={()=>navigate('/staff/moderation')}>Модерация заявок<ArrowRight size={18}/></button>}{canManageLocalization&&<button className="staff-home-secondary" onClick={()=>navigate('/staff/registration-content')}>Тексты регистрации<ArrowRight size={18}/></button>}{canManageAccess&&<button className="staff-home-secondary" onClick={()=>navigate('/staff/access/roles')}>Управление доступом<ArrowRight size={18}/></button>}</div>{!canReadApplications&&!canManageAccess&&!canManageLocalization&&!canManageLeads&&!canManageStaffing&&!canManageCandidates&&<p className="staff-intro">Для вашей учётной записи пока не назначены разделы портала.</p>}{error&&<p className="staff-error" role="alert">{error}</p>}<button className="staff-secondary" onClick={signOut}>Выйти</button></section></main><footer className="staff-footer">Корпоративный доступ SimbirSoft</footer></div>;
+ return <div className="staff-app"><a className="staff-brand" href="/staff" onClick={event=>{event.preventDefault();navigate('/staff');}}><img src="/assets/logo.svg" alt="SimbirSoft"/><span>Партнёрский портал</span></a><main className="staff-main"><section className="staff-card staff-state-card"><span className="staff-icon"><ShieldCheck size={27}/></span><p className="staff-eyebrow">Вход выполнен</p><h1>Здравствуйте, {session.username}</h1><p className="staff-intro">Выберите доступный раздел портала.</p><div className="staff-home-actions">{canManageCandidates&&<CandidateNavigation onOpen={()=>navigate('/staff/candidates')}/>}{canManageLeads&&<button className="primary" onClick={()=>navigate('/staff/leads')}>Обработка лидов<ArrowRight size={18}/></button>}{canManageStaffing&&<button className="primary" onClick={()=>navigate('/staff/staffing-requests')}>Заявки на специалистов<ArrowRight size={18}/></button>}{canReadApplications&&<button className="primary" onClick={()=>navigate('/staff/moderation')}>Модерация заявок<ArrowRight size={18}/></button>}{canManageLocalization&&<button className="staff-home-secondary" onClick={()=>navigate('/staff/registration-content')}>Тексты регистрации<ArrowRight size={18}/></button>}{canManagePortal&&<button className="staff-home-secondary" onClick={()=>navigate('/staff/settings')}>Настройки портала<ArrowRight size={18}/></button>}{canManageAccess&&<button className="staff-home-secondary" onClick={()=>navigate('/staff/access/roles')}>Управление доступом<ArrowRight size={18}/></button>}</div>{!canReadApplications&&!canManageAccess&&!canManageLocalization&&!canManageLeads&&!canManageStaffing&&!canManageCandidates&&!canManagePortal&&<p className="staff-intro">Для вашей учётной записи пока не назначены разделы портала.</p>}{error&&<p className="staff-error" role="alert">{error}</p>}<button className="staff-secondary" onClick={signOut}>Выйти</button></section></main><footer className="staff-footer">Корпоративный доступ SimbirSoft</footer></div>;
 }
 
 export function App(){
  const path=window.location.pathname;
  if(path==='/demo')return import.meta.env.DEV?<PartnerApp/>:<section className="registration-state"><h1>Страница не найдена</h1><a className="primary" href="/">На главную</a></section>;
  if(path.startsWith('/staff'))return <StaffPortal/>;
- if(path==='/')return <PartnerPortalEntry landingRoute/>;
- if(path==='/registration')return <PartnerPortalEntry/>;
+ if(path==='/'||path==='/registration')return <PublicPortalEntry path={path} renderPartnerEntry={()=> <PartnerPortalEntry landingRoute={path==='/'}/>}/>;
  return <section className="registration-state"><h1>Страница не найдена</h1><a className="primary" href="/">На главную</a></section>;
 }
