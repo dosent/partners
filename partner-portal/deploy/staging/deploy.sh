@@ -51,7 +51,7 @@ config="$runtime/configs/$sha.json"
 smoke() {
   local response
   curl --fail --silent --output /dev/null --connect-timeout 5 --max-time 15 --retry 3 --retry-delay 2 "http://127.0.0.1:8088/" &&
-    response=$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 --retry 3 --retry-connrefused --retry-max-time 30 "http://127.0.0.1:8088/api/v1/partners/me") &&
+    response=$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 --retry 3 --retry-connrefused --retry-max-time 30 "http://127.0.0.1:8088/api/v1/auth/staff/session") &&
     [[ $response == 401 ]]
 }
 

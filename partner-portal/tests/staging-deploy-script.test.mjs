@@ -47,7 +47,14 @@ case " $* " in
     echo 'never-print-this application output'; [[ -z $FAIL_NEW || "$*" != *"$NEXT_CONFIG"* ]] ;;
 esac
 `, { mode: 0o755 });
-  writeFileSync(join(bin, 'curl'), '#!/bin/bash\n[[ "$*" != *write-out* ]] || printf 401\n[[ "$*" == *http://127.0.0.1:8088/* ]]\n', { mode: 0o755 });
+  writeFileSync(join(bin, 'curl'), `#!/bin/bash
+case "$*" in
+  *write-out*"/api/v1/partners/me"*) if [[ $PORTAL_MODE == LANDING ]]; then printf 403; else printf 401; fi ;;
+  *write-out*"/api/v1/auth/staff/session"*) printf 401 ;;
+  *write-out*) exit 1 ;;
+esac
+[[ "$*" == *http://127.0.0.1:8088/* ]]
+`, { mode: 0o755 });
   return { root, config, currentConfig, nextConfig,
     calls: () => existsSync(log) ? readFileSync(log, 'utf8') : '',
     run: (sha = revision, extra = {}, file = archive) => spawnSync('bash', [script, sha, file], {
@@ -70,6 +77,12 @@ test('updates only the three 8088 application services and preserves runtime set
   assert.match(activations[1], /--project-name par-1-diagnostic .* up --no-build --no-deps --detach --wait --wait-timeout 120 frontend mcp$/);
   assert.doesNotMatch(f.calls(), /\b(down|prune|logs|rm)\b|partner-portal-staging/);
   assert.doesNotMatch(result.stdout + result.stderr, /never-print-this/);
+});
+
+test('accepts a healthy 8088 release in landing mode with partner access disabled', (t) => {
+  const f = fixture(t);
+  const result = f.run(revision, { PORTAL_MODE: 'LANDING' });
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test('restores the previous Compose config when the release fails to start', (t) => {
