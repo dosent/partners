@@ -1,0 +1,42 @@
+databaseChangeLog:
+  - changeSet:
+      id: 016-portal-mode-setting
+      author: partner-portal
+      changes:
+        - createTable:
+            tableName: portal_mode_setting
+            columns:
+              - column:
+                  name: id
+                  type: smallint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: mode
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_by
+                  type: varchar(120)
+              - column:
+                  name: updated_at
+                  type: timestamptz
+        - insert:
+            tableName: portal_mode_setting
+            columns:
+              - column:
+                  name: id
+                  valueNumeric: 1
+              - column:
+                  name: mode
+                  value: LANDING
+              - column:
+                  name: version
+                  valueNumeric: 0

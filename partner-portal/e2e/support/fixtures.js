@@ -11,6 +11,13 @@ async function csrfToken(request) {
   return { token: payload.token, headerName: payload.headerName ?? 'X-XSRF-TOKEN' };
 }
 
+export async function updatePortalMode(request, mode, expectedVersion) {
+  const { headerName, token } = await csrfToken(request);
+  return request.put('/api/v1/admin/portal-mode', {
+    data: { mode, expectedVersion }, headers: { [headerName]: token },
+  });
+}
+
 export async function loginAsStaff(page, username, password = 'e2e-password') {
   await page.goto('/');
   const request = page.context().request;

@@ -1,6 +1,9 @@
 package com.simbirsoft.partners.access.infrastructure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.simbirsoft.partners.access.api.PortalModeController;
+import com.simbirsoft.partners.access.application.PortalModeService;
+import com.simbirsoft.partners.access.application.StaffPermission;
 import com.simbirsoft.partners.shared.api.ApiError;
 import com.simbirsoft.partners.shared.api.TraceIdFilter;
 import java.time.Instant;
@@ -30,7 +33,7 @@ public class SecurityConfiguration {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository contextRepository,
             ObjectMapper objectMapper, com.simbirsoft.partners.access.application.StaffAccessService staffAccess,
-            com.simbirsoft.partners.access.application.PartnerApiKeyService partnerApiKeyService)
+            com.simbirsoft.partners.access.application.PartnerApiKeyService partnerApiKeyService, PortalModeService portalMode)
             throws Exception {
         http
                 .securityContext(context -> context.securityContextRepository(contextRepository))
@@ -63,24 +66,28 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/v1/admin/staffing-requests/**").hasAuthority("staffing.request.manage")
                         .requestMatchers("/api/v1/admin/registration-content/**").hasAuthority("localization.manage")
                         .requestMatchers("/api/v1/admin/staff-access/**").hasAuthority("staff.access.manage")
+                        .requestMatchers(PortalModeController.ADMIN_PATH)
+                        .hasAuthority(StaffPermission.PORTAL_MODE_MANAGE.value())
                         .anyRequest().authenticated())
                 .addFilterBefore(new StaffAccessRefreshFilter(staffAccess, objectMapper), AuthorizationFilter.class)
                 .addFilterBefore(new PartnerApiKeyAuthenticationFilter(partnerApiKeyService, objectMapper), CsrfFilter.class)
+                .addFilterBefore(new PartnerPortalModeFilter(portalMode, objectMapper), PartnerApiKeyAuthenticationFilter.class)
                 .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .ignoringRequestMatchers(request -> request.getHeader(PartnerApiKeyAuthenticationFilter.HEADER) != null))
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, failure) -> writeSecurityError(
-                                request, response, objectMapper, 401, "UNAUTHORIZED", "Authentication required"))
+                                response, objectMapper, 401, "UNAUTHORIZED", "Authentication required"))
                         .accessDeniedHandler((request, response, failure) -> writeSecurityError(
-                                request, response, objectMapper, 403, "FORBIDDEN", "Insufficient permission")))
+                                response, objectMapper, 403, "FORBIDDEN", "Insufficient permission")))
+                // OAuth and LDAP choose their redirects explicitly, so anonymous API calls need no saved request.
+                .requestCache(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable);
         return http.build();
     }
 
-    private static void writeSecurityError(jakarta.servlet.http.HttpServletRequest request,
-            jakarta.servlet.http.HttpServletResponse response, ObjectMapper objectMapper,
+    static void writeSecurityError(jakarta.servlet.http.HttpServletResponse response, ObjectMapper objectMapper,
             int status, String code, String message) throws java.io.IOException {
         String traceId = response.getHeader(TraceIdFilter.HEADER);
         if (traceId == null) traceId = UUID.randomUUID().toString();

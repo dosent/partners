@@ -40,6 +40,18 @@ class PartnerApiKeyHeaderFilterTest {
         assertThat(backend.takeRequest().getHeader("X-Partner-API-Key")).isEqualTo("secret-key");
     }
 
+    @Test void portalModeDenialPreservesItsStatusAndMachineCode() throws Exception {
+        backend.enqueue(new MockResponse().setResponseCode(403)
+                .setBody("{\"code\":\"PARTNER_ACCESS_DISABLED\"}"));
+        var response = new MockHttpServletResponse();
+        var called = new AtomicReference<>(false);
+        filter(1024).doFilter(request("/mcp", "hello", "partner-key"), response, (req, res) -> called.set(true));
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(new ObjectMapper().readTree(response.getContentAsString()).path("code").asText())
+                .isEqualTo("PARTNER_ACCESS_DISABLED");
+        assertThat(called.get()).isFalse();
+    }
+
     @Test void rejectsChunkedBodyBeyondConfiguredLimit() throws Exception {
         backend.enqueue(new MockResponse().setResponseCode(200));
         var filter=filter(4); var request=request("/mcp","12345","secret-key"); var response=new MockHttpServletResponse();

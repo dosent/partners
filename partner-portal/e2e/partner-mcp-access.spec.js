@@ -1,4 +1,4 @@
-import { expect, test, ensurePublishedTestContent, loginAsPartner, loginAsStaff } from './support/fixtures.js';
+import { expect, test, ensurePublishedTestContent, loginAsPartner, loginAsStaff, updatePortalMode } from './support/fixtures.js';
 import { openMcpSession, postUnauthenticatedMcp } from './support/mcp-client.js';
 import { syntheticPartnerData } from './support/test-data.js';
 import { E2E_BASE_URL } from './support/base-url.js';
@@ -90,6 +90,27 @@ test('partner creates, sees once, lists, and revokes an API key accessibly', asy
   await expect(secret).toHaveCount(0);
   await expect(page.getByText(revealed, { exact: true })).toHaveCount(0);
   await expect(page.getByText('E2E MCP client')).toBeVisible();
+
+  const settingsContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  try {
+    await loginAsStaff(await settingsContext.newPage(), 'ivan.neshin');
+    const settings = settingsContext.request;
+    const currentMode = await (await settings.get('/api/v1/admin/portal-mode')).json();
+    const update = await updatePortalMode(settings, 'LANDING', currentMode.version);
+    expect(update.ok()).toBeTruthy();
+    const landingMode = await update.json();
+    try {
+      const disabled = await postUnauthenticatedMcp(partnerRequest, revealed);
+      expect(disabled.status()).toBe(403);
+      expect((await disabled.json()).code).toBe('PARTNER_ACCESS_DISABLED');
+    } finally {
+      expect((await updatePortalMode(settings, 'PORTAL', landingMode.version)).ok()).toBeTruthy();
+    }
+    const restored = await openMcpSession(partnerRequest, revealed);
+    expect((await restored.call('tools/list')).status).toBe(200);
+  } finally {
+    await settingsContext.close();
+  }
 
   await page.getByRole('button', { name: 'E2E RU apiKeys actions.revoke' }).click();
   await expect(page.getByText('E2E RU apiKeys revoke.confirm')).toBeVisible();

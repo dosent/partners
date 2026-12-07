@@ -213,3 +213,6 @@ databaseChangeLog:
   - include:
       file: 015-manual-candidate-catalog.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 016-portal-mode-setting.yaml
+      relativeToChangelogFile: true

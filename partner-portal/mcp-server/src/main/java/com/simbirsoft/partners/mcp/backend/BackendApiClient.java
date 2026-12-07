@@ -2,6 +2,7 @@ package com.simbirsoft.partners.mcp.backend;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.simbirsoft.partners.mcp.catalog.McpToolDefinition;
+import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -58,13 +59,41 @@ public class BackendApiClient {
         return send(tool,arguments,partnerKey,requestFields,filename,contentType,fileBytes);
     }
 
-    public int verifyPartnerKey(String partnerKey) {
-        if(partnerKey==null||partnerKey.isBlank()) return 401;
+    public enum PartnerKeyAccess {
+        ALLOWED, INVALID_KEY, PARTNER_ACCESS_DISABLED, UNAVAILABLE
+    }
+
+    public PartnerKeyAccess verifyPartnerKey(String partnerKey) {
+        if (partnerKey == null || partnerKey.isBlank()) return PartnerKeyAccess.INVALID_KEY;
         try {
-            Integer status=client.get().uri("/api/v1/partner/mcp/access").header(API_KEY_HEADER,partnerKey)
-                    .exchangeToMono(response->response.releaseBody().thenReturn(response.statusCode().value())).block(timeout);
-            return status==null?503:status;
-        } catch(RuntimeException unavailable) { return 503; }
+            PartnerKeyAccess access = client.get().uri("/api/v1/partner/mcp/access").header(API_KEY_HEADER, partnerKey)
+                    .exchangeToMono(response -> {
+                        int status = response.statusCode().value();
+                        return switch (status) {
+                            case 200 -> response.releaseBody().thenReturn(PartnerKeyAccess.ALLOWED);
+                            case 401 -> response.releaseBody().thenReturn(PartnerKeyAccess.INVALID_KEY);
+                            case 403 -> response.bodyToMono(byte[].class)
+                                    .map(this::classifyPartnerAccessDenial)
+                                    .defaultIfEmpty(PartnerKeyAccess.INVALID_KEY);
+                            default -> response.releaseBody().thenReturn(PartnerKeyAccess.UNAVAILABLE);
+                        };
+                    }).block(timeout);
+            return access == null ? PartnerKeyAccess.UNAVAILABLE : access;
+        } catch (RuntimeException unavailable) {
+            return PartnerKeyAccess.UNAVAILABLE;
+        }
+    }
+
+    private PartnerKeyAccess classifyPartnerAccessDenial(byte[] body) {
+        try {
+            var error = mapper.readTree(body);
+            if (error != null && "PARTNER_ACCESS_DISABLED".equals(error.path("code").asText())) {
+                return PartnerKeyAccess.PARTNER_ACCESS_DISABLED;
+            }
+        } catch (IOException ignored) {
+            return PartnerKeyAccess.INVALID_KEY;
+        }
+        return PartnerKeyAccess.INVALID_KEY;
     }
 
     public boolean backendHealthy() {

@@ -25,6 +25,9 @@ import com.simbirsoft.partners.audit.infrastructure.PartnerProfileAuditRepositor
 import com.simbirsoft.partners.access.infrastructure.PartnerAuthenticationToken;
 import java.util.Optional;
 import java.util.UUID;
+import com.simbirsoft.partners.access.application.PortalModeStore;
+import com.simbirsoft.partners.access.application.PortalModeService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -40,6 +43,18 @@ import org.springframework.test.web.servlet.MockMvc;
 @ActiveProfiles("auth-test")
 @AutoConfigureMockMvc
 class PartnerApiKeyAuthenticationMockMvcTest {
+
+    @MockitoBean(name = "jpaPortalModeStore")
+    private PortalModeStore portalModeStore;
+
+    @MockitoBean
+    private PortalModeService portalMode;
+
+    @BeforeEach
+    void useFullPortalMode() {
+        when(portalMode.partnerAccessEnabled()).thenReturn(true);
+    }
+
     @Autowired MockMvc mvc;
     @MockitoBean PartnerApiKeyService service;
     @MockitoBean PartnerApiKeyStore store;
@@ -60,6 +75,15 @@ class PartnerApiKeyAuthenticationMockMvcTest {
         when(service.authenticate("valid-key")).thenReturn(Optional.of(new PartnerApiKeyService.ApiKeyIdentity(id, "yandex", "p1")));
         mvc.perform(get("/api/v1/partner/mcp/access").header("X-Partner-API-Key", "valid-key"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.keyId").value(id.toString()));
+    }
+
+    @Test void landingModeBlocksAnOtherwiseValidMcpKey() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(service.authenticate("valid-key")).thenReturn(
+                Optional.of(new PartnerApiKeyService.ApiKeyIdentity(id, "yandex", "p1")));
+        when(portalMode.partnerAccessEnabled()).thenReturn(false);
+        mvc.perform(get("/api/v1/partner/mcp/access").header("X-Partner-API-Key", "valid-key"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("PARTNER_ACCESS_DISABLED"));
     }
 
     @Test void invalidKeyCannotFallBackToValidPartnerSession() throws Exception {

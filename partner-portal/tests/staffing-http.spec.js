@@ -17,6 +17,7 @@ test('partner opens staffing and retries creation without randomUUID', async ({ 
     if (path === '/api/v1/auth/yandex/session') return json({ provider: 'YANDEX', subject: 'synthetic-partner' });
     if (path === '/api/v1/partner-applications/me') return json({ status: 'APPROVED' });
     if (path === '/api/v1/partners/me') return json({ locale: 'RU', fullName: 'Synthetic partner', countryCode: 'RU' });
+    if (path === '/api/v1/public/portal-mode') return json({ mode: 'PORTAL' });
     if (path.startsWith('/api/v1/public/registration-content/')) return json(content);
     if (path === '/api/v1/auth/csrf') return json({ token: 'test-csrf', headerName: 'X-XSRF-TOKEN' });
     if (path === '/api/v1/partner/leads/board') return json({ columns: [{ lane: 'NEW', items: [lead], nextCursor: null }] });

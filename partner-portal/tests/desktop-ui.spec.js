@@ -20,6 +20,7 @@ async function openPartner(page, { longText = false, outage = false, missingStaf
   await page.route('**/api/v1/**', route => {
     const path = new URL(route.request().url()).pathname;
     const json = (body, status = 200) => route.fulfill({ status, json: body });
+    if (path === '/api/v1/public/portal-mode') return json({ mode: 'PORTAL' });
     if (path.endsWith('/auth/yandex/session')) return json({ provider: 'YANDEX', subject: 'synthetic-partner' });
     if (path.endsWith('/partner-applications/me')) return registration ? json({}, 404) : json({ status: 'APPROVED' });
     if (path.endsWith('/partners/me')) return json({ locale: 'RU', fullName: 'Синтетический партнёр', email: 'ui@example.test', phone: '+79000000000', countryCode: 'RU' });

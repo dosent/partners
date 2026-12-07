@@ -11,6 +11,7 @@ import com.simbirsoft.partners.staffing.application.*;
 import com.simbirsoft.partners.staffing.domain.StaffingRequest;
 import java.time.Instant;
 import java.util.*;
+import com.simbirsoft.partners.access.application.PortalModeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({SecurityConfiguration.class, StaffingRequestService.class})
 class StaffingRequestAdminMockMvcTest {
     @Autowired MockMvc mvc;
+    @MockitoBean PortalModeService portalMode;
     @MockitoBean StaffingRequestStore requests;
     @MockitoBean LeadPartnerContextLookup leads;
     @MockitoBean PartnerProfileService profiles;
@@ -42,6 +44,7 @@ class StaffingRequestAdminMockMvcTest {
     private static final String BASE = "/api/v1/admin/staffing-requests";
 
     @BeforeEach void setup() {
+        when(portalMode.partnerAccessEnabled()).thenReturn(true);
         when(staffAccess.rolesFor("actor")).thenReturn(Set.of(StaffRole.RESOURCE_MANAGER));
         when(staffAccess.rolesFor("viewer")).thenReturn(Set.of(StaffRole.PARTNER_MANAGER));
         when(staffAccess.hasPermission("actor", "staffing.request.manage")).thenReturn(true);

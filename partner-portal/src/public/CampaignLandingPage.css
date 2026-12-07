@@ -1,0 +1,125 @@
+.campaign {
+  min-height: 100vh;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  line-height: 1.65;
+}
+
+.campaign-container {
+  width: min(1200px, calc(100% - 64px));
+  margin-inline: auto;
+}
+
+.campaign-header {
+  min-height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding-block: 16px;
+  font-size: 14px;
+}
+
+.campaign-header img { display: block; width: 164px; height: auto; }
+.campaign-header > a:last-child { color: var(--ui-muted); text-decoration: underline; text-underline-offset: 3px; }
+
+.campaign-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: center;
+  padding-block: 32px 24px;
+}
+
+.campaign-hero img { display: block; width: 100%; height: auto; }
+.campaign-hero h1 {
+  margin: 0;
+  font-size: clamp(42px, 6.4vw, 88px);
+  line-height: 1.02;
+  letter-spacing: -.055em;
+}
+
+.campaign-hero p { margin: 16px 0 0; max-width: 53ch; }
+.campaign-hero .campaign-subtitle { font-size: clamp(18px, 2vw, 25px); color: var(--ui-muted); line-height: 1.35; }
+
+.campaign-rewards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 20px;
+  background: #edf4fe;
+  padding: clamp(20px, 3.6vw, 48px) 0 0;
+}
+
+.campaign-rewards article { padding: 0 clamp(20px, 3.6vw, 48px) 28px; }
+.campaign-rewards article + article { border-inline-start: 1px solid #d5e1f3; }
+.campaign-rewards h2, .campaign-process h2, .campaign-terms h2 { margin: 0; line-height: 1.18; letter-spacing: -.035em; }
+.campaign-rewards h2 { font-size: clamp(21px, 2.8vw, 36px); }
+.campaign-rewards article p { max-width: 39ch; margin: 10px 0 0; }
+.campaign-rewards .campaign-amount {
+  margin: 12px 0 0;
+  font-size: clamp(39px, 5vw, 68px);
+  font-weight: 700;
+  letter-spacing: -.055em;
+  line-height: 1.1;
+}
+
+.campaign-reward-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 16px 24px;
+  border-top: 1px solid #d5e1f3;
+  color: var(--ui-muted);
+  text-align: center;
+}
+
+.campaign-process {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: clamp(24px, 5vw, 76px);
+  margin-block: 64px 32px;
+}
+
+.campaign-process h2 { font-size: clamp(28px, 4vw, 52px); }
+.campaign-process ol { margin: 0; padding: 0 0 0 2.7rem; border-inline-start: 1px solid var(--ui-border); }
+.campaign-process li { padding-inline-start: 10px; }
+.campaign-process li + li { margin-top: 16px; }
+.campaign-process li::marker { color: var(--ui-primary-hover); font-weight: 700; }
+
+.campaign-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding-block: 14px 40px;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.campaign-actions a:last-child { margin-inline-start: auto; text-decoration: underline; text-underline-offset: 3px; }
+.campaign-email { font-weight: 600; overflow-wrap: anywhere; }
+.campaign a:focus-visible { outline: 3px solid var(--ui-primary); outline-offset: 4px; }
+
+.campaign-terms { max-width: 78ch; padding-block: 40px 32px; scroll-margin-top: 16px; }
+.campaign-terms h2 { font-size: clamp(26px, 3vw, 36px); }
+.campaign-terms-intro { color: var(--ui-muted); }
+.campaign-terms dl { margin: 24px 0 0; }
+.campaign-terms dl > div { padding: 16px 0; border-top: 1px solid var(--ui-border); }
+.campaign-terms dt { font-weight: 700; }
+.campaign-terms dd { margin: 6px 0 0; }
+.campaign-terms dd p { margin: 0; }
+.campaign-terms dd p + p { margin-top: 8px; }
+.campaign-footer { padding-block: 20px; border-top: 1px solid var(--ui-border); font-size: 13px; color: var(--ui-muted); }
+
+@media (max-width: 720px) {
+  .campaign-container { width: calc(100% - 36px); }
+  .campaign-header img { width: clamp(115px, 31vw, 145px); }
+  .campaign-header > a:last-child { font-size: 13px; }
+  .campaign-hero { grid-template-columns: 1fr; gap: 10px; padding-block: 24px 16px; }
+  .campaign-hero img { max-height: 190px; width: 100%; object-fit: contain; object-position: center; }
+  .campaign-rewards, .campaign-process { grid-template-columns: 1fr; }
+  .campaign-rewards article + article { padding-top: 24px; border-inline-start: 0; border-top: 1px solid #d5e1f3; }
+  .campaign-reward-note { text-align: start; padding-inline: 20px; }
+  .campaign-process { margin-block: 36px 20px; }
+  .campaign-process ol { border-inline-start: 0; padding-inline-start: 1.35rem; }
+  .campaign-actions { align-items: flex-start; flex-direction: column; padding-bottom: 28px; }
+  .campaign-actions a:last-child { margin-inline-start: 0; }
+}

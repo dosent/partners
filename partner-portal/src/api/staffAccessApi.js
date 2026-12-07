@@ -86,3 +86,21 @@ export const rejectPartnerApplication = (id, reason) =>
   submitModerationDecision(id, 'reject', { reason });
 export const requestPartnerApplicationChanges = (id, reason) =>
   submitModerationDecision(id, 'request-changes', { reason });
+
+export async function getPublicPortalMode(signal) {
+  return decode(await fetch(`${API}/public/portal-mode`, { credentials: 'omit', cache: 'no-store', signal }));
+}
+
+export async function getAdminPortalMode(signal) {
+  return decode(await fetch(`${API}/admin/portal-mode`, {
+    credentials: 'include', cache: 'no-store', signal,
+  }));
+}
+
+export async function updatePortalMode(mode, expectedVersion) {
+  return decode(await fetch(`${API}/admin/portal-mode`, {
+    method: 'PUT', credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...await csrfHeaders() },
+    body: JSON.stringify({ mode, expectedVersion }),
+  }));
+}
