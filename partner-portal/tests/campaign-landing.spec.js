@@ -35,6 +35,47 @@ for (const width of [390, 1024, 1280, 1440, 1920]) {
   });
 }
 
+test('staff settings keep radios and mode titles inside their cards', async ({ page }) => {
+  await page.route('**/api/v1/auth/staff/session', route => route.fulfill({
+    json: { username: 'admin', accessState: 'ACTIVE', permissions: ['portal.mode.manage'] },
+  }));
+  await page.route('**/api/v1/admin/portal-mode', route => route.fulfill({
+    json: { mode: 'LANDING', version: 4 },
+  }));
+  await page.goto('/staff/settings');
+
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const name of ['Лендинг', 'Партнёрский портал']) {
+      const radio = page.getByRole('radio', { name, exact: true });
+      await expect(radio).toBeVisible();
+      const geometry = await radio.evaluate(input => {
+        const label = input.labels[0];
+        const card = label.parentElement.getBoundingClientRect();
+        const description = document.getElementById(input.getAttribute('aria-describedby'));
+        const titleRange = document.createRange();
+        titleRange.setStartAfter(input);
+        titleRange.setEnd(label, label.childNodes.length);
+        const title = titleRange.getBoundingClientRect();
+        const control = input.getBoundingClientRect();
+        return {
+          width: control.width,
+          height: control.height,
+          gap: title.left - control.right,
+          titleFits: title.right < card.right,
+          descriptionAligned: Math.abs(description.getBoundingClientRect().left - title.left) < 1,
+        };
+      });
+      expect(geometry.width, `${width}px, ${name}`).toBeLessThanOrEqual(22);
+      expect(geometry.height).toBe(geometry.width);
+      expect(geometry.gap).toBeGreaterThan(0);
+      expect(geometry.gap).toBeLessThanOrEqual(12);
+      expect(geometry.titleFits).toBe(true);
+      expect(geometry.descriptionAligned).toBe(true);
+    }
+  }
+});
+
 test('staff settings reload the current version after a competing update', async ({ page }) => {
   const submitted = [];
   let version = 4;
