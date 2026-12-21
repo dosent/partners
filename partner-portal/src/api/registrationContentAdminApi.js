@@ -40,6 +40,15 @@ export async function saveRegistrationContentDraft(locale, payload) {
   }));
 }
 
+export async function saveRegistrationTranslations(locales) {
+  const headers = await csrfHeaders();
+  return decode(await fetch(`${API}/admin/registration-content/translations`, {
+    method: 'PUT', credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ locales }),
+  }));
+}
+
 export async function publishRegistrationContent(locale, expectedDraftVersion) {
   const headers = await csrfHeaders();
   return decode(await fetch(`${API}/admin/registration-content/${encodeURIComponent(locale)}/publish`, {

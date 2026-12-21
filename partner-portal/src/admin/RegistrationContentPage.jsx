@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowClockwise, ArrowDown, ArrowUp, FloppyDisk, Globe, UploadSimple } from '@phosphor-icons/react';
-import { getRegistrationContentAdmin, publishRegistrationContent, saveRegistrationContentDraft } from '../api/registrationContentAdminApi';
+import { getRegistrationContentAdmin, publishRegistrationContent, saveRegistrationContentDraft, saveRegistrationTranslations } from '../api/registrationContentAdminApi';
 import { CANDIDATE_TEXT_KEYS } from './candidateContent.js';
 import { partnerProfileContentDefaults } from '../registration/partnerProfileContentDefaults.js';
 import { STAFFING_TEXT_KEYS, STAFFING_FALLBACK_COPY } from '../partner/staffingRequestContent.js';
@@ -159,6 +159,33 @@ const defaultOffers = {
 };
 const defaultMetadata = { privacyNoticeVersion: '1.0', privacyNoticeTitle: 'Согласие на обработку персональных данных', logoAssetKey: 'simbirsoft' };
 const optionalPortalKeys = ['portal.actions.logout', 'portal.actions.loggingOut', 'portal.errors.logout'];
+const bundleLocales = ['ru', 'kz', 'en'];
+const bundleKeys = [...new Set([...requiredKeys, ...Object.keys(defaultStrings),
+  ...CANDIDATE_TEXT_KEYS.map(key => `candidates.${key}`)])];
+const isRecord = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
+
+function readTranslationBundle(parsed) {
+  if (parsed.formatVersion !== 1 || !isRecord(parsed.locales)
+      || Object.keys(parsed.locales).length !== bundleLocales.length
+      || !bundleLocales.every(locale => Object.hasOwn(parsed.locales, locale))) {
+    throw new Error('В файле должны быть словари RU, KZ и EN в формате версии 1.');
+  }
+  for (const locale of bundleLocales) {
+    const strings = parsed.locales[locale];
+    if (!isRecord(strings) || Object.keys(strings).length > 500) {
+      throw new Error(`Проверьте словарь ${locale.toUpperCase()}. Допускается до 500 строк.`);
+    }
+    const invalid = Object.entries(strings).find(([key, value]) => !key.trim() || key.length > 120
+      || typeof value !== 'string' || !value.trim() || value.length > 12000);
+    if (invalid) {
+      throw new Error(`Некорректное значение в ${locale.toUpperCase()} для ключа «${invalid[0]}».`);
+    }
+    const missingKey = bundleKeys.find(key => !Object.hasOwn(strings, key));
+    if (missingKey) throw new Error(`В словаре ${locale.toUpperCase()} отсутствует «${missingKey}».`);
+  }
+  return parsed.locales;
+}
+
 const emptyValue = () => ({ strings: Object.fromEntries([...requiredKeys, ...optionalPortalKeys, ...CANDIDATE_TEXT_KEYS.map(key => `candidates.${key}`)].map(key => [key, ''])), offers: Object.fromEntries(offerTypes.map(type => [type.id, emptyOffer()])), privacyNoticeVersion: '', privacyNoticeTitle: '', privacyNoticeBody: '', logoAssetKey: '' });
 const useDefaultWhenEmpty = (value, fallback) => value == null || (typeof value === 'string' && !value.trim()) ? fallback : value;
 function normalizeDraft(value = {}, locale = 'ru') {
@@ -194,6 +221,8 @@ export function RegistrationContentPage({ session, onBack, onLogout }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [missing, setMissing] = useState([]);
+  const [dirty, setDirty] = useState(false);
+  const [bundle, setBundle] = useState(null);
   const importRef = useRef(null);
   const canManage = (session?.permissions ?? []).includes('localization.manage');
   const localeInfo = ({ ru: { id: 'ru', label: 'Русский', brand: 'SimbirSoft' }, kz: { id: 'kz', label: 'Қазақша', brand: '17Soft' }, en: { id: 'en', label: 'English', brand: 'SimbirSoft' } })[locale];
@@ -208,15 +237,16 @@ export function RegistrationContentPage({ session, onBack, onLogout }) {
       const response = unwrap(await getRegistrationContentAdmin(target));
       setState(response);
       setDraft(normalizeDraft(response.draft, target));
+      setDirty(false);
       setMode('edit');
     } catch (requestError) {
       setState(null); setError(requestError.message);
     } finally { setBusy(false); }
   }
 
-  function updateField(field, value) { setDraft(current => ({ ...current, [field]: value })); }
-  function updateOffer(type, field, value) { setDraft(current => ({ ...current, offers: { ...current.offers, [type]: { ...current.offers[type], [field]: value } } })); }
-  function updateString(key, value) { setDraft(current => ({ ...current, strings: { ...current.strings, [key]: value } })); }
+  function updateField(field, value) { setDirty(true); setDraft(current => ({ ...current, [field]: value })); }
+  function updateOffer(type, field, value) { setDirty(true); setDraft(current => ({ ...current, offers: { ...current.offers, [type]: { ...current.offers[type], [field]: value } } })); }
+  function updateString(key, value) { setDirty(true); setDraft(current => ({ ...current, strings: { ...current.strings, [key]: value } })); }
 
   async function saveDraft(event) {
     event?.preventDefault();
@@ -234,6 +264,7 @@ export function RegistrationContentPage({ session, onBack, onLogout }) {
       }));
       setState(response);
       setDraft(normalizeDraft(response.draft, locale));
+      setDirty(false);
       setNotice('Черновик сохранён.');
     } catch (requestError) {
       setError(requestError.status === 409 ? 'Черновик изменён другим администратором. Обновите данные перед сохранением.' : requestError.message);
@@ -271,34 +302,83 @@ export function RegistrationContentPage({ session, onBack, onLogout }) {
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = `registration-${locale}-${kind}.json`; anchor.click(); URL.revokeObjectURL(url);
   }
 
+  async function buildPreview(locales) {
+    const entries = await Promise.all(bundleLocales.map(async target => {
+      const current = unwrap(await getRegistrationContentAdmin(target));
+      const strings = locales[target];
+      const existing = (current.draft ?? current.published?.content)?.strings ?? {};
+      const changes = Object.entries(strings)
+        .map(([key, value]) => ({ key, before: Object.hasOwn(existing, key) ? existing[key] : undefined, value }))
+        .filter(({ before, value }) => before !== value);
+      return [target, { expectedDraftVersion: current.draftVersion, changes }];
+    }));
+    setBundle({ locales, preview: Object.fromEntries(entries), stale: false });
+  }
+
+  async function refreshBundle() {
+    setBusy(true); setError('');
+    try { await buildPreview(bundle.locales); }
+    catch (requestError) { setError(requestError.message); }
+    finally { setBusy(false); }
+  }
+
+  async function saveBundle() {
+    setBusy(true); setError('');
+    try {
+      const locales = Object.fromEntries(bundleLocales.map(target => [target, {
+        expectedDraftVersion: bundle.preview[target].expectedDraftVersion,
+        strings: bundle.locales[target],
+      }]));
+      await saveRegistrationTranslations(locales);
+      setBundle(null);
+      await loadLocale(locale, 'Переводы сохранены в черновиках RU, KZ и EN. Опубликуйте проверенную редакцию каждого языка.');
+    } catch (requestError) {
+      if (requestError.status === 409) {
+        setBundle(current => ({ ...current, stale: true }));
+        setError('Версия одного из черновиков изменилась. Обновите предпросмотр перед сохранением.');
+      } else setError(requestError.message);
+    } finally { setBusy(false); }
+  }
+
   async function importJson(event) {
     const file = event.target.files?.[0]; event.target.value = '';
     if (!file) return;
-    setError(''); setNotice('');
+    setBusy(true); setError(''); setNotice(''); setMissing([]);
     try {
       const parsed = JSON.parse(await file.text());
+      if (!isRecord(parsed)) throw new Error('В JSON ожидается объект с переводами.');
+      if (Object.hasOwn(parsed, 'locales') || Object.hasOwn(parsed, 'formatVersion')) {
+        if (dirty) throw new Error('Перед загрузкой словаря сохраните текущий черновик или обновите его.');
+        await buildPreview(readTranslationBundle(parsed));
+        return;
+      }
       const content = parsed.content ?? parsed;
       if (parsed.locale && parsed.locale !== locale) throw new Error(`Файл содержит локаль ${parsed.locale}, сейчас выбрана ${locale}.`);
-      if (!content || typeof content !== 'object' || !content.strings || typeof content.strings !== 'object') throw new Error('В JSON не найден объект content.strings.');
+      if (!isRecord(content) || !isRecord(content.strings)) throw new Error('В JSON не найден объект content.strings.');
       setDraft(normalizeDraft(content, locale));
+      setDirty(true);
       setNotice('Данные загружены в форму. Сохраните черновик, чтобы применить изменения.');
       setMode('edit');
     } catch (parseError) { setError(parseError instanceof SyntaxError ? 'Не удалось прочитать JSON-файл.' : parseError.message); }
+    finally { setBusy(false); }
   }
 
   if (!canManage) return <div className="registration-content-shell"><section className="registration-content-card"><p className="registration-content-kicker">Администрирование</p><h1>Недостаточно прав</h1><p>Для управления локализованным контентом требуется разрешение localization.manage.</p><button type="button" className="rc-button rc-button-secondary" onClick={onBack}>Вернуться в кабинет</button></section></div>;
 
   return <div className="registration-content-shell">
     <header className="registration-content-header"><div><p className="registration-content-kicker">Настройки портала</p><h1>Контент регистрации и кабинета</h1><p>Заполняйте и публикуйте содержимое отдельно для каждой локали.</p></div><div className="rc-header-actions"><button type="button" className="rc-button rc-button-secondary" onClick={onLogout}>Выйти</button></div></header>
+    <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={importJson}/>
     <div className="registration-content-toolbar">
-      <label className="rc-locale-selector">Локаль контента<select value={locale} onChange={event => setLocale(event.target.value)} disabled={busy}><option value="ru">Русский (RU)</option><option value="kz">Қазақша (KZ)</option><option value="en">English (EN)</option></select></label>
-      <div className="rc-view-switch"><button type="button" className={mode === 'edit' ? 'is-active' : ''} onClick={() => setMode('edit')}>Черновик</button><button type="button" className={mode === 'published' ? 'is-active' : ''} onClick={() => setMode('published')} disabled={!published}>Опубликовано</button></div>
+      <label className="rc-locale-selector">Локаль контента<select value={locale} onChange={event => setLocale(event.target.value)} disabled={busy || Boolean(bundle)}><option value="ru">Русский (RU)</option><option value="kz">Қазақша (KZ)</option><option value="en">English (EN)</option></select></label>
+      <div className="rc-view-switch"><button type="button" className={mode === 'edit' ? 'is-active' : ''} onClick={() => setMode('edit')} disabled={busy || Boolean(bundle)}>Черновик</button><button type="button" className={mode === 'published' ? 'is-active' : ''} onClick={() => setMode('published')} disabled={busy || Boolean(bundle) || !published}>Опубликовано</button></div>
+      {!bundle && <div className="rc-actions"><button type="button" className="rc-button rc-button-secondary" onClick={() => importRef.current?.click()} disabled={busy}><ArrowUp size={17}/>Импорт JSON</button><a className="rc-button rc-button-secondary" href={`${import.meta.env.BASE_URL}translations/portal-ru-kz-en.json`} download><ArrowDown size={17}/>Скачать словарь RU, KZ и EN</a></div>}
     </div>
     {error && <div className="rc-alert rc-alert-error" role="alert"><strong>{error}</strong>{missing.length > 0 && <ul>{missing.map(item => <li key={item}>{item}</li>)}</ul>}</div>}
     {notice && <p className="rc-alert rc-alert-success" role="status">{notice}</p>}
-    {busy && !state ? <div className="rc-loading">Загружаем содержимое…</div> : <>
+    {bundle ? <TranslationPreview bundle={bundle} busy={busy} onSave={saveBundle} onRefresh={refreshBundle} onCancel={() => { setBundle(null); setError(''); }}/>
+      : busy && !state ? <div className="rc-loading">Загружаем содержимое…</div> : <>
       <section className="rc-publication-bar"><div><span className={`rc-status-dot ${published ? 'is-published' : ''}`}/><strong>{published ? `Опубликована версия ${published.contentVersion}` : 'Пока не опубликовано'}</strong>{published?.publishedAt && <small>{new Date(published.publishedAt).toLocaleString()}</small>}</div><button type="button" className="rc-button rc-button-secondary" onClick={() => loadLocale(locale)} disabled={busy}><ArrowClockwise size={17}/>Обновить</button></section>
-      {mode === 'published' ? <PublishedView published={published} localeInfo={localeInfo} onExport={() => exportJson('published')}/> : <form onSubmit={saveDraft}>
+      {mode === 'published' ? <PublishedView published={published} localeInfo={localeInfo} onExport={() => exportJson('published')}/> : <form onSubmit={saveDraft} inert={busy}>
         <section className="rc-panel"><div className="rc-panel-heading"><div><span className="rc-step">01</span><h2>Интерфейс и бренд</h2></div><small>Локаль {locale.toUpperCase()} · бренд {localeInfo.brand}</small></div>
           <label className="rc-field">Ключ логотипа<select value={draft.logoAssetKey} onChange={event => updateField('logoAssetKey', event.target.value)}><option value="">Не выбран — публикация недоступна</option><option value="simbirsoft">simbirsoft</option><option value="17soft">17soft</option></select><small>Здесь задаётся только ключ уже настроенного сервером ассета. Картинки загружать нельзя.</small></label>
           <div className="rc-fields-grid">{requiredKeys.map(key => <label className="rc-field" key={key}><span>{labels[key]} <code>{key}</code></span><input value={draft.strings?.[key] ?? ''} onChange={event => updateString(key, event.target.value)} maxLength={12000} /></label>)}</div>
@@ -307,11 +387,32 @@ export function RegistrationContentPage({ session, onBack, onLogout }) {
         </section>
         <section className="rc-panel"><div className="rc-panel-heading"><div><span className="rc-step">02</span><h2>Оферты по типу заявителя</h2></div><small>Все три текста обязательны для публикации</small></div>{offerTypes.map(type => <div key={type.id}><h3>{type.label}</h3><div className="rc-fields-grid rc-document-meta"><label className="rc-field">Версия<input value={draft.offers?.[type.id]?.version ?? ''} onChange={event => updateOffer(type.id, 'version', event.target.value)} maxLength={100}/></label><label className="rc-field">Заголовок<input value={draft.offers?.[type.id]?.title ?? ''} onChange={event => updateOffer(type.id, 'title', event.target.value)} maxLength={1000}/></label></div><label className="rc-field">Текст утверждённой оферты<textarea value={draft.offers?.[type.id]?.body ?? ''} onChange={event => updateOffer(type.id, 'body', event.target.value)} rows={12} maxLength={500000} placeholder="Вставьте предоставленный и утверждённый юридический текст"/></label></div>)}</section>
         <section className="rc-panel"><div className="rc-panel-heading"><div><span className="rc-step">03</span><h2>Согласие на обработку персональных данных</h2></div><small>Вводит и утверждает уполномоченный сотрудник</small></div><div className="rc-fields-grid rc-document-meta"><label className="rc-field">Версия<input value={draft.privacyNoticeVersion ?? ''} onChange={event => updateField('privacyNoticeVersion', event.target.value)} maxLength={100}/></label><label className="rc-field">Заголовок<input value={draft.privacyNoticeTitle ?? ''} onChange={event => updateField('privacyNoticeTitle', event.target.value)} maxLength={1000}/></label></div><label className="rc-field">Текст утверждённого согласия<textarea value={draft.privacyNoticeBody ?? ''} onChange={event => updateField('privacyNoticeBody', event.target.value)} rows={12} maxLength={500000} placeholder="Вставьте предоставленный и утверждённый юридический текст"/></label></section>
-        <footer className="rc-editor-footer"><div className="rc-footer-meta">Черновик v{state?.draftVersion ?? 0}{state?.draftUpdatedBy && <span> · изменён {state.draftUpdatedBy}</span>}</div><div className="rc-actions"><input ref={importRef} type="file" accept="application/json,.json" hidden onChange={importJson}/><button type="button" className="rc-button rc-button-secondary" onClick={() => importRef.current?.click()} disabled={busy}><ArrowUp size={17}/>Импорт JSON</button><button type="button" className="rc-button rc-button-secondary" onClick={() => exportJson('draft')} disabled={busy}><ArrowDown size={17}/>Экспорт JSON</button><button type="submit" className="rc-button rc-button-primary" disabled={busy}><FloppyDisk size={18}/>{busy ? 'Сохраняем…' : 'Сохранить черновик'}</button><button type="button" className="rc-button rc-button-publish" onClick={publish} disabled={busy}><UploadSimple size={18}/>{busy ? 'Обработка…' : 'Опубликовать'}</button></div></footer>
+        <footer className="rc-editor-footer"><div className="rc-footer-meta">Черновик v{state?.draftVersion ?? 0}{state?.draftUpdatedBy && <span> · изменён {state.draftUpdatedBy}</span>}</div><div className="rc-actions"><button type="button" className="rc-button rc-button-secondary" onClick={() => exportJson('draft')} disabled={busy}><ArrowDown size={17}/>Экспорт JSON</button><button type="submit" className="rc-button rc-button-primary" disabled={busy}><FloppyDisk size={18}/>{busy ? 'Сохраняем…' : 'Сохранить черновик'}</button><button type="button" className="rc-button rc-button-publish" onClick={publish} disabled={busy}><UploadSimple size={18}/>{busy ? 'Обработка…' : 'Опубликовать'}</button></div></footer>
       </form>}
     </>}
     <button type="button" className="rc-back-link" onClick={onBack}>← Вернуться в кабинет</button>
   </div>;
+}
+
+function TranslationPreview({ bundle, busy, onCancel, onRefresh, onSave }) {
+  return <section className="rc-panel rc-translation-preview" aria-busy={busy}>
+    <h2>Предпросмотр переводов</h2>
+    {bundleLocales.map(locale => {
+      const changes = bundle.preview[locale].changes;
+      return <details className="rc-extra-keys" key={locale}>
+        <summary>{locale.toUpperCase()} · изменений: {changes.length}</summary>
+        <dl>{changes.map(({ key, before, value }) => <div key={key}>
+          <dt><code>{key}</code></dt>
+          <dd>{before && <del>{before}</del>}<span>{value}</span></dd>
+        </div>)}</dl>
+      </details>;
+    })}
+    <div className="rc-actions">
+      <button type="button" className="rc-button rc-button-secondary" onClick={onCancel} disabled={busy}>Отмена</button>
+      {bundle.stale && <button type="button" className="rc-button rc-button-secondary" onClick={onRefresh} disabled={busy}>Обновить предпросмотр</button>}
+      <button type="button" className="rc-button rc-button-primary" onClick={onSave} disabled={busy || bundle.stale}>{busy ? 'Обработка…' : 'Сохранить черновики'}</button>
+    </div>
+  </section>;
 }
 
 function AddStringField({ onAdd, existingKeys }) {

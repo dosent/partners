@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -55,6 +56,18 @@ public class AdminRegistrationContentController {
             @AuthenticationPrincipal StaffPrincipal actor) {
         return RegistrationContentAdminResponse.from(
                 service.saveDraft(locale, request.toCommand(), actor.username()));
+    }
+
+    @PutMapping("/translations")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Сохранить переводы RU, KZ и EN в черновики")
+    @ApiResponses({@ApiResponse(responseCode = "204", description = "Все три черновика сохранены"),
+            @ApiResponse(responseCode = "400", description = "Некорректный набор переводов"),
+            @ApiResponse(responseCode = "403", description = "Недостаточно прав"),
+            @ApiResponse(responseCode = "409", description = "Версия одного из черновиков устарела")})
+    public void saveTranslations(@Valid @RequestBody RegistrationTranslationsRequest request,
+            @AuthenticationPrincipal StaffPrincipal actor) {
+        service.saveTranslations(request.toCommands(), actor.username());
     }
 
     @PostMapping("/{locale}/publish")

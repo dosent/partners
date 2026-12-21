@@ -15,10 +15,13 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.EnumMap;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
@@ -229,12 +232,47 @@ public class RegistrationContentService implements PublishedRegistrationContentL
     public AdminState saveDraft(String localeValue, DraftCommand command, String actor) {
         RegistrationLocale locale = requireAdminLocale(localeValue);
         validateDraftLogoKey(command.content().logoAssetKey());
+        persistDraft(locale, command, actor, Instant.now());
+        return getAdminState(locale.value());
+    }
+
+    @Transactional
+    public void saveTranslations(Map<String, TranslationCommand> commands, String actor) {
+        if (!commands.keySet().equals(Set.of("ru", "kz", "en"))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Требуются локали RU, KZ и EN");
+        }
+
+        Instant changedAt = Instant.now();
+        for (RegistrationLocale locale : RegistrationLocale.values()) {
+            TranslationCommand command = commands.get(locale.value().toLowerCase(Locale.ROOT));
+            if (!command.strings().keySet().containsAll(REQUIRED_STRING_KEYS)
+                    || !command.strings().keySet().containsAll(REQUIRED_STAFFING_KEYS)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Отсутствуют обязательные строки для " + locale.value());
+            }
+
+            RegistrationContentDraft base = store.findDraft(locale).map(DraftState::content)
+                    .or(() -> store.findCurrentPublication(locale).map(PublishedState::content))
+                    .orElseGet(() -> new RegistrationContentDraft(null, null, null, null, null,
+                            locale.requiredLogoAssetKey()));
+            Map<String, String> strings = new LinkedHashMap<>(base.strings());
+            strings.putAll(command.strings());
+            if (strings.size() > 500) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Слишком много строк в черновике " + locale.value());
+            }
+            RegistrationContentDraft content = new RegistrationContentDraft(strings, base.offers(),
+                    base.privacyNoticeVersion(), base.privacyNoticeTitle(), base.privacyNoticeBody(), base.logoAssetKey());
+            persistDraft(locale, new DraftCommand(command.expectedDraftVersion(), content), actor, changedAt);
+        }
+    }
+
+    private void persistDraft(RegistrationLocale locale, DraftCommand command, String actor, Instant changedAt) {
         try {
-            store.saveDraft(locale, command.content(), command.expectedDraftVersion(), actor, Instant.now());
+            store.saveDraft(locale, command.content(), command.expectedDraftVersion(), actor, changedAt);
         } catch (ObjectOptimisticLockingFailureException | DataIntegrityViolationException exception) {
             throw conflict();
         }
-        return getAdminState(locale.value());
     }
 
     @Transactional
@@ -350,6 +388,7 @@ public class RegistrationContentService implements PublishedRegistrationContentL
     }
 
     public record DraftCommand(long expectedDraftVersion, RegistrationContentDraft content) { }
+    public record TranslationCommand(long expectedDraftVersion, Map<String, String> strings) { }
     public record AdminState(String locale, DraftState draft, PublishedState published) { }
     private record CanonicalContent(String locale, int contentVersion, Map<String, String> strings,
             Map<OfferType, OfferDocument> offers,
