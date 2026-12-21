@@ -58,6 +58,9 @@ class CandidateCvPersistenceTest {
         assertThat(next.version()).isEqualTo(2);
         assertThat(cvs.current(candidateId)).contains(next);
         assertThat(cvs.download(candidateId).bytes()).isEqualTo("%PDF-1.4 new".getBytes());
+        assertThat(cvs.version(candidateId, old.id())).contains(old);
+        assertThat(cvs.version(UUID.randomUUID(), old.id())).isEmpty();
+        assertThat(cvs.download(candidateId, old.id()).bytes()).isEqualTo("%PDF-1.4 old".getBytes());
         assertThat(records.findById(old.id())).get().satisfies(record -> {
             assertThat(record.fileName).isEqualTo("old.pdf");
             assertThat(storage.objects.get(record.objectKey)).isEqualTo("%PDF-1.4 old".getBytes());

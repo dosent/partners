@@ -1,0 +1,104 @@
+package com.simbirsoft.partners.staffing.api;
+
+import com.simbirsoft.partners.access.application.StaffPrincipal;
+import com.simbirsoft.partners.staffing.application.StaffingCandidateLinkService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@Profile("!auth-test")
+@RequestMapping("/api/v1/admin/staffing-requests/{requestId}/candidates")
+@Tag(name = "Staffing request candidates", description = "Внутренний список кандидатов и прикреплённых CV")
+@ApiResponses({
+        @ApiResponse(responseCode = "401", description = "Требуется сессия сотрудника"),
+        @ApiResponse(responseCode = "403", description = "Требуются права и назначение ответственным"),
+        @ApiResponse(responseCode = "404", description = "Заявка, кандидат или привязка не найдены")
+})
+public class StaffingCandidateLinkAdminController {
+    private final StaffingCandidateLinkService service;
+
+    public StaffingCandidateLinkAdminController(StaffingCandidateLinkService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    @Operation(summary = "Получить список кандидатов заявки и её версию")
+    public CandidateLinksResponse list(@AuthenticationPrincipal StaffPrincipal actor,
+            @Parameter(description = "ID заявки") @PathVariable UUID requestId) {
+        return CandidateLinksResponse.from(service.list(actor, requestId));
+    }
+
+    @PostMapping
+    @Operation(summary = "Привязать кандидата и выбранную версию CV к заявке")
+    @ApiResponse(responseCode = "409", description = "Выбор устарел или кандидат уже привязан")
+    public CandidateLinksResponse add(@AuthenticationPrincipal StaffPrincipal actor,
+            @Parameter(description = "ID заявки") @PathVariable UUID requestId,
+            @Valid @RequestBody CandidateLinkRequest command) {
+        return CandidateLinksResponse.from(service.add(actor, requestId, command.candidateId(),
+                command.cvId(), command.expectedVersion()));
+    }
+
+    @DeleteMapping("/{linkId}")
+    @Operation(summary = "Убрать кандидата из заявки")
+    @ApiResponse(responseCode = "409", description = "Заявка изменена другим запросом")
+    public CandidateLinksResponse remove(@AuthenticationPrincipal StaffPrincipal actor,
+            @Parameter(description = "ID заявки") @PathVariable UUID requestId,
+            @Parameter(description = "ID привязки") @PathVariable UUID linkId,
+            @Parameter(description = "Ожидаемая версия заявки") @RequestParam @Min(0) long expectedVersion) {
+        return CandidateLinksResponse.from(service.remove(actor, requestId, linkId, expectedVersion));
+    }
+
+    @GetMapping("/{linkId}/cv")
+    @Operation(summary = "Скачать прикреплённую версию CV")
+    public ResponseEntity<byte[]> download(@AuthenticationPrincipal StaffPrincipal actor,
+            @Parameter(description = "ID заявки") @PathVariable UUID requestId,
+            @Parameter(description = "ID привязки") @PathVariable UUID linkId) {
+        var file = service.download(actor, requestId, linkId);
+        var attachment = ContentDisposition.attachment().filename(file.fileName(), StandardCharsets.UTF_8).build();
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, attachment.toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(file.bytes());
+    }
+
+    @Schema(description = "Кандидат, выбранная версия CV и ожидаемая версия заявки")
+    public record CandidateLinkRequest(@NotNull UUID candidateId, @NotNull UUID cvId,
+            @NotNull @Min(0) Long expectedVersion) { }
+
+    @Schema(description = "Внутренний список кандидатов с актуальной версией заявки")
+    public record CandidateLinksResponse(long version, List<CandidateLinkResponse> items) {
+        static CandidateLinksResponse from(StaffingCandidateLinkService.Result result) {
+            return new CandidateLinksResponse(result.version(), result.items().stream()
+                    .map(item -> new CandidateLinkResponse(item.id(), item.candidateId(), item.code(), item.role(),
+                            item.grade(), item.cvId(), item.cvFileName())).toList());
+        }
+    }
+
+    @Schema(description = "Кандидат и прикреплённая версия CV")
+    public record CandidateLinkResponse(UUID id, UUID candidateId, String code, String role, String grade,
+            UUID cvId, String cvFileName) { }
+}

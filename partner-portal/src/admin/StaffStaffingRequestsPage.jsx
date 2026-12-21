@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowClockwise, ClipboardText, FloppyDisk, X } from '@phosphor-icons/react';
 import { assignStaffStaffingRequest, getStaffStaffingAssignees, getStaffStaffingRequestQueue } from '../api/staffStaffingRequestsApi';
+import { getRegistrationContent } from '../api/partnerRegistrationApi';
+import { staffingCandidateText } from './staffingCandidateContent';
+import { StaffingCandidatePanel } from './StaffingCandidatePanel';
 import { StaffFrame } from './StaffLoginPage';
 import './StaffStaffingRequestsPage.css';
 
@@ -12,6 +15,9 @@ const dateTime = value => new Intl.DateTimeFormat('ru-RU', {
 
 export function StaffStaffingRequestsPage({ session, onBack, onLogout }) {
   const canManage = (session.permissions ?? []).includes('staffing.request.manage');
+  const canManageCandidates = canManage && (session.permissions ?? []).includes('candidate.manage');
+  const [candidateCopy, setCandidateCopy] = useState(null);
+  const [candidateRequestId, setCandidateRequestId] = useState(null);
   const [queue, setQueue] = useState(null);
   const [assignees, setAssignees] = useState([]);
   const [drafts, setDrafts] = useState({});
@@ -25,7 +31,7 @@ export function StaffStaffingRequestsPage({ session, onBack, onLogout }) {
 
   const loadQueue = useCallback(async (requestedPage = 0) => {
     const requestId = ++loadId.current;
-    setLoading(true); setError(''); setNotice('');
+    setLoading(true); setError(''); setNotice(''); setCandidateRequestId(null);
     try {
       const [result, candidates] = await Promise.all([
         getStaffStaffingRequestQueue({ page: requestedPage, size: PAGE_SIZE }), getStaffStaffingAssignees(),
@@ -48,6 +54,23 @@ export function StaffStaffingRequestsPage({ session, onBack, onLogout }) {
     return () => { loadId.current += 1; };
   }, [canManage, loadQueue]);
 
+  useEffect(() => {
+    if (!canManageCandidates) return;
+    let active = true;
+    getRegistrationContent('RU').then(content => {
+      if (active) setCandidateCopy(staffingCandidateText(content));
+    }).catch(() => {
+      if (active) setCandidateCopy(null);
+    });
+    return () => { active = false; };
+  }, [canManageCandidates]);
+
+  const updateRequestVersion = useCallback((id, version) => {
+    setQueue(current => current && ({ ...current, items: current.items.map(row =>
+      row.id === id && row.version < version ? { ...row, version } : row,
+    ) }));
+  }, []);
+
   async function saveAssignment(item, username) {
     if (busy) return;
     setSavingId(item.id); setError(''); setNotice('');
@@ -56,6 +79,7 @@ export function StaffStaffingRequestsPage({ session, onBack, onLogout }) {
       setQueue(current => ({ ...current,
         items: current.items.map(row => row.id === updated.id ? updated : row),
       }));
+      setCandidateRequestId(current => current === updated.id ? null : current);
       setDrafts(current => {
         const next = { ...current };
         delete next[item.id];
@@ -95,6 +119,9 @@ export function StaffStaffingRequestsPage({ session, onBack, onLogout }) {
           const current = item.assignedResourceManagerUsername ?? '';
           const selected = drafts[item.id] ?? current;
           const eligible = assignees.some(candidate => candidate.username === selected);
+          const canOpenCandidates = canManageCandidates && candidateCopy && current && current === session.username;
+          const panelOpen = canOpenCandidates && candidateRequestId === item.id;
+          const panelId = `staffing-candidates-${item.id}`;
           return <article className="staff-staffing-row" key={item.id}>
             <div className="staff-staffing-summary"><p className="staff-eyebrow">{item.number}</p>
               <h2>{item.title}</h2><p>{item.headcount} спец. · {statusLabels[item.status] ?? item.status}</p>
@@ -120,8 +147,16 @@ export function StaffStaffingRequestsPage({ session, onBack, onLogout }) {
                 onClick={() => saveAssignment(item, selected)} disabled={busy || !eligible || selected === current}>
                 <FloppyDisk size={17}/>{savingId === item.id ? 'Сохраняем…' : 'Сохранить назначение'}</button>
                 <button className="staff-danger-button" onClick={() => saveAssignment(item, null)} disabled={busy || !current}>
-                  <X size={17}/>Снять назначение</button></div>
+                  <X size={17}/>Снять назначение</button>
+                {canOpenCandidates && <button className="secondary" type="button" aria-expanded={panelOpen}
+                  aria-controls={panelOpen ? panelId : undefined} disabled={busy}
+                  onClick={() => setCandidateRequestId(panelOpen ? null : item.id)}>
+                  {panelOpen ? candidateCopy.close : candidateCopy.title}
+                </button>}
+              </div>
             </div>
+            {panelOpen && <StaffingCandidatePanel id={panelId} requestId={item.id} text={candidateCopy}
+              onVersion={updateRequestVersion}/>}
           </article>;
         })}
       </div>

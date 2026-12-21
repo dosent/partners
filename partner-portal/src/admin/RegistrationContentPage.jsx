@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowClockwise, ArrowDown, ArrowUp, FloppyDisk, Globe, UploadSimple } from '@phosphor-icons/react';
 import { getRegistrationContentAdmin, publishRegistrationContent, saveRegistrationContentDraft, saveRegistrationTranslations } from '../api/registrationContentAdminApi';
 import { CANDIDATE_TEXT_KEYS } from './candidateContent.js';
+import { STAFFING_CANDIDATE_TEXT_KEYS } from './staffingCandidateContent.js';
 import { partnerProfileContentDefaults } from '../registration/partnerProfileContentDefaults.js';
 import { STAFFING_TEXT_KEYS, STAFFING_FALLBACK_COPY } from '../partner/staffingRequestContent.js';
 import './RegistrationContentPage.css';
@@ -159,6 +160,7 @@ const defaultOffers = {
 };
 const defaultMetadata = { privacyNoticeVersion: '1.0', privacyNoticeTitle: 'Согласие на обработку персональных данных', logoAssetKey: 'simbirsoft' };
 const optionalPortalKeys = ['portal.actions.logout', 'portal.actions.loggingOut', 'portal.errors.logout'];
+const optionalStaffingCandidateKeys = STAFFING_CANDIDATE_TEXT_KEYS.map(key => `staffCandidates.${key}`);
 const bundleLocales = ['ru', 'kz', 'en'];
 const bundleKeys = [...new Set([...requiredKeys, ...Object.keys(defaultStrings),
   ...CANDIDATE_TEXT_KEYS.map(key => `candidates.${key}`)])];
@@ -186,7 +188,7 @@ function readTranslationBundle(parsed) {
   return parsed.locales;
 }
 
-const emptyValue = () => ({ strings: Object.fromEntries([...requiredKeys, ...optionalPortalKeys, ...CANDIDATE_TEXT_KEYS.map(key => `candidates.${key}`)].map(key => [key, ''])), offers: Object.fromEntries(offerTypes.map(type => [type.id, emptyOffer()])), privacyNoticeVersion: '', privacyNoticeTitle: '', privacyNoticeBody: '', logoAssetKey: '' });
+const emptyValue = () => ({ strings: Object.fromEntries([...requiredKeys, ...optionalPortalKeys, ...optionalStaffingCandidateKeys, ...CANDIDATE_TEXT_KEYS.map(key => `candidates.${key}`)].map(key => [key, ''])), offers: Object.fromEntries(offerTypes.map(type => [type.id, emptyOffer()])), privacyNoticeVersion: '', privacyNoticeTitle: '', privacyNoticeBody: '', logoAssetKey: '' });
 const useDefaultWhenEmpty = (value, fallback) => value == null || (typeof value === 'string' && !value.trim()) ? fallback : value;
 function normalizeDraft(value = {}, locale = 'ru') {
   value ??= {};

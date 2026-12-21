@@ -13,6 +13,17 @@ public class JpaCandidateProfileStore implements CandidateProfileStore {
     private final CandidateProfileJpaRepository rows;
     public JpaCandidateProfileStore(CandidateProfileJpaRepository rows) { this.rows=rows; }
     @Override @Transactional(readOnly=true) public Optional<CandidateProfile> find(UUID id) {return rows.findById(id).map(CandidateProfileRecord::value);}
+    @Override
+    public Optional<CandidateProfile> findWithSharedLock(UUID id) {
+        return rows.findLockedById(id).map(CandidateProfileRecord::value);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CandidateProfile> findAll(Collection<UUID> ids) {
+        return rows.findAllById(ids).stream().map(CandidateProfileRecord::value).toList();
+    }
+
     @Override @Transactional public CandidateProfile saveAndFlush(CandidateProfile p) {
         var row=rows.findById(p.id()).orElseGet(CandidateProfileRecord::new);
         if(row.version!=null && row.version!=p.version()) throw new ObjectOptimisticLockingFailureException(CandidateProfile.class,p.id());

@@ -41,3 +41,33 @@ export async function assignStaffStaffingRequest(id, username, expectedVersion) 
     body: JSON.stringify({ username, expectedVersion }),
   }));
 }
+
+const requestCandidatesUrl = id => `${API}/${encodeURIComponent(id)}/candidates`;
+const candidateLinkUrl = (id, linkId) => `${requestCandidatesUrl(id)}/${encodeURIComponent(linkId)}`;
+
+export async function getStaffingRequestCandidates(id, { signal } = {}) {
+  return decode(await fetch(requestCandidatesUrl(id), { credentials: 'include', signal }));
+}
+
+export async function attachStaffingRequestCandidate(id, { candidateId, cvId, expectedVersion }) {
+  const headers = await csrfHeaders();
+  return decode(await fetch(requestCandidatesUrl(id), {
+    method: 'POST', credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ candidateId, cvId, expectedVersion }),
+  }));
+}
+
+export async function removeStaffingRequestCandidate(id, linkId, expectedVersion) {
+  const headers = await csrfHeaders();
+  const params = new URLSearchParams({ expectedVersion: String(expectedVersion) });
+  return decode(await fetch(`${candidateLinkUrl(id, linkId)}?${params}`, {
+    method: 'DELETE', credentials: 'include', headers,
+  }));
+}
+
+export async function downloadStaffingRequestCandidateCv(id, linkId) {
+  const response = await fetch(`${candidateLinkUrl(id, linkId)}/cv`, { credentials: 'include' });
+  if (!response.ok) await decode(response);
+  return response.blob();
+}

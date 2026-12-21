@@ -21,3 +21,77 @@
 .staff-staffing-pagination .staff-secondary{min-height:38px;border:1px solid #e1e6ef;border-radius:7px;background:#fff}
 .staff-staffing button:focus-visible{outline:3px solid #80aaff;outline-offset:2px}
 @media(max-width:700px){.staff-staffing{padding-top:10px}.staff-staffing .staff-admin-top{align-items:flex-start;gap:12px}.staff-staffing h1{font-size:24px;overflow-wrap:anywhere;letter-spacing:0}.staff-staffing-row{grid-template-columns:minmax(0,1fr);gap:18px;padding:18px 16px}.staff-staffing-actions{flex-direction:column}.staff-staffing-actions button{width:100%;padding:10px 12px}.staff-staffing-pagination{align-items:flex-start;flex-direction:column}.staff-staffing-pagination>div{width:100%}.staff-staffing-toolbar{gap:8px}}
+
+.staff-candidate-panel {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  padding-top: 24px;
+  border-top: 1px solid var(--ui-border);
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+}
+
+.staff-candidate-panel-heading,
+.staff-candidate-panel-actions,
+.staff-candidate-panel-search > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.staff-candidate-panel-heading { justify-content: space-between; }
+.staff-candidate-panel-heading h3 { font-size: 16px; }
+.staff-candidate-panel p { margin: 0; font-size: 14px; }
+
+.staff-candidate-panel-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-control-radius);
+}
+
+.staff-candidate-panel-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);
+  align-items: start;
+  gap: 12px;
+  padding: 12px;
+}
+
+.staff-candidate-panel-list li + li { border-top: 1px solid var(--ui-border); }
+.staff-candidate-panel-list li > * { min-width: 0; }
+.staff-candidate-panel-list li > :nth-child(2) { justify-self: end; }
+.staff-candidate-panel-list .staff-candidate-summary p { margin-top: 4px; color: var(--ui-muted); }
+
+.staff-candidate-panel-search {
+  display: grid;
+  max-width: 640px;
+  gap: 8px;
+}
+
+.staff-candidate-panel-search label { font-size: 14px; font-weight: 600; }
+.staff-candidate-panel-search input {
+  flex: 1 1 15rem;
+  max-width: 100%;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-control-radius);
+}
+
+.staff-candidate-selection {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.staff-candidate-selection p { min-width: 0; }
+
+@media (max-width: 700px) {
+  .staff-candidate-panel-list li { grid-template-columns: minmax(0, 1fr); }
+  .staff-candidate-panel-list li > :nth-child(2) { justify-self: start; }
+}

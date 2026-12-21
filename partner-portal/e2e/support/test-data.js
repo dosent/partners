@@ -164,6 +164,21 @@ export function registrationContentFixture(locale = 'RU') {
   Object.assign(strings, Object.fromEntries(Object.entries(candidateTestCopy).map(([key, value]) => [
     `candidates.${key}`, locale === 'RU' ? value : `E2E ${locale} candidates.${key}`,
   ])));
+  const staffingCandidateCopy = {
+    title: 'Кандидаты', close: 'Закрыть', attached: 'Прикреплённые кандидаты',
+    empty: 'Кандидаты ещё не прикреплены', search: 'Поиск кандидатов', find: 'Найти',
+    results: 'Результаты поиска', noResults: 'Доступные кандидаты не найдены',
+    choose: 'Выбрать', attach: 'Прикрепить CV', download: 'Скачать CV', remove: 'Убрать',
+    previous: 'Назад', next: 'Далее', refresh: 'Обновить список кандидатов',
+    loading: 'Загружаем кандидатов…', error: 'Действие не выполнено. Попробуйте ещё раз.',
+    forbidden: 'У вас нет доступа к кандидатам этой заявки.',
+    conflict: 'Данные изменились. Обновите список кандидатов и повторите действие.',
+    missingCv: 'У сотрудника нет доступного CV.', added: 'Кандидат прикреплён.',
+    removed: 'Привязка удалена.',
+  };
+  Object.assign(strings, Object.fromEntries(Object.entries(staffingCandidateCopy).map(([key, value]) => [
+    `staffCandidates.${key}`, locale === 'RU' ? value : `E2E ${locale} staffCandidates.${key}`,
+  ])));
   Object.assign(strings, Object.fromEntries([
     'navigation', 'title', 'description', 'empty', 'name.label', 'actions.create', 'actions.creating',
     'actions.revoke', 'actions.cancel', 'status.created', 'status.revoked', 'loading', 'errors.load',

@@ -34,6 +34,10 @@ class CandidateCvAdapterTest {
         lenient().when(records.findFirstByCandidateIdAndStatusOrderByVersionDesc(candidateId,"CLEAN"))
             .thenAnswer(invocation->persisted.stream().filter(record->"CLEAN".equals(record.status))
                 .max(java.util.Comparator.comparingLong(record->record.version)));
+        lenient().when(records.findByIdAndCandidateIdAndStatus(any(), any(), anyString()))
+            .thenAnswer(invocation -> persisted.stream().filter(record -> record.id.equals(invocation.getArgument(0))
+                && record.candidateId.equals(invocation.getArgument(1))
+                && record.status.equals(invocation.getArgument(2))).findFirst());
         lenient().when(records.saveAndFlush(any())).thenAnswer(invocation->{
             CandidateCvRecord record=invocation.getArgument(0); persisted.add(record); return record;
         });
@@ -54,6 +58,23 @@ class CandidateCvAdapterTest {
         assertThat(adapter.download(candidateId).bytes()).isEqualTo("%PDF-1.4 new".getBytes());
         assertThat(storage.objects.values()).hasSize(2).anySatisfy(bytes->assertThat(bytes).isEqualTo("%PDF-1.4 old".getBytes()));
         assertThat(persisted.get(0).objectKey).isNotEqualTo(persisted.get(1).objectKey);
+    }
+
+    @Test void downloadsPinnedVersionOnlyForItsCandidateAndWhileClean() {
+        var pinned = adapter.store(candidateId, pdf("old"), "staff", checkedAt);
+        adapter.store(candidateId, pdf("new"), "staff", checkedAt.plusSeconds(1));
+        assertThat(adapter.version(candidateId, pinned.id())).contains(pinned);
+        assertThat(adapter.download(candidateId, pinned.id()).bytes()).isEqualTo("%PDF-1.4 old".getBytes());
+
+        UUID otherCandidate = UUID.randomUUID();
+        assertThat(adapter.version(otherCandidate, pinned.id())).isEmpty();
+        assertThatThrownBy(() -> adapter.download(otherCandidate, pinned.id()))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
+
+        persisted.get(0).status = "QUARANTINED";
+        assertThat(adapter.version(candidateId, pinned.id())).isEmpty();
+        assertThatThrownBy(() -> adapter.download(candidateId, pinned.id()))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
     }
 
     @Test void removesNewObjectOnRollbackAndRetainsPreviousCv() {

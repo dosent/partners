@@ -2,6 +2,7 @@ package com.simbirsoft.partners.staffing.domain;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -76,6 +77,11 @@ public record StaffingRequest(UUID id, UUID ownerProfileId, UUID leadId, String 
     public StaffingRequest withAssignee(String username, Instant changedAt) {
         return new StaffingRequest(id, ownerProfileId, leadId, number, idempotencyKey, role, work, selection,
                 status, createdAt, changedAt, version, username);
+    }
+
+    public StaffingRequest withCandidateLinksChanged(Instant changedAt) {
+        Instant minimum = updatedAt.plus(1, ChronoUnit.MICROS);
+        return withAssignee(assignedResourceManagerUsername, changedAt.isAfter(minimum) ? changedAt : minimum);
     }
 
     private static String requiredText(String value, int maxLength, String name) {

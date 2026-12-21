@@ -1,0 +1,24 @@
+databaseChangeLog:
+  - changeSet:
+      id: 017-staffing-request-candidate
+      author: partner-portal
+      changes:
+        - createTable:
+            tableName: staffing_request_candidate
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true, nullable: false } }
+              - column:
+                  name: request_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_staffing_candidate_request
+                    references: staffing_request(id)
+              - column: { name: candidate_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: cv_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: added_by, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: added_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: staffing_request_candidate
+            columnNames: request_id, candidate_id
+            constraintName: uq_staffing_request_candidate

@@ -216,3 +216,6 @@ databaseChangeLog:
   - include:
       file: 016-portal-mode-setting.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 017-staffing-request-candidate.yaml
+      relativeToChangelogFile: true

@@ -15,6 +15,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -27,6 +29,7 @@ class CandidateTransactionTest {
     }
     @Autowired CandidateService service;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactions;
     @MockitoBean StaffAccessService roles;
     @MockitoBean ObjectStorage storage;
     @MockitoBean MalwareScanner scanner;
@@ -75,6 +78,58 @@ class CandidateTransactionTest {
         assertThatThrownBy(()->service.replaceCv(actor,a.profile().id(),changed.profile().version(),"bad.pdf","application/pdf",pdf)).isInstanceOf(ResponseStatusException.class);
         assertThat(service.downloadCv(actor,a.profile().id()).bytes()).isEqualTo("%PDF-1.4 changed".getBytes());
     }
+    @Test void attachingRequiresAnAvailableCandidateAndCurrentCv() {
+        var candidate = create(UUID.randomUUID(), null);
+        UUID id = candidate.profile().id();
+        var tx = new TransactionTemplate(transactions);
+        tx.executeWithoutResult(status -> service.requireAttachableCv(actor, id, candidate.cv().id()));
+        assertThat(service.summaries(actor, Set.of(id, UUID.randomUUID()))).containsOnlyKeys(id);
+        assertThat(service.summaries(actor, Set.of(id)).get(id).role()).isEqualTo("Java");
+
+        var unavailable = new CandidateCommand("Java", null, List.of("Java"), 0, "Backend",
+                CandidateAvailability.UNAVAILABLE, null, new BigDecimal("2500.50"), "RUB");
+        service.update(actor, id, candidate.profile().version(), unavailable);
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> service.requireAttachableCv(actor, id, candidate.cv().id())))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode().value()).isEqualTo(409));
+    }
+
+    @Test void attachWaitsForConcurrentCvReplacementThenRejectsStaleVersion() throws Exception {
+        var candidate = create(UUID.randomUUID(), null);
+        UUID id = candidate.profile().id();
+        var tx = new TransactionTemplate(transactions);
+        var replacementWritten = new CountDownLatch(1);
+        var allowCommit = new CountDownLatch(1);
+        var attachStarted = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var replacement = pool.submit(() -> tx.executeWithoutResult(status -> {
+                service.replaceCv(actor, id, candidate.profile().version(), "replacement.pdf", "application/pdf", pdf);
+                replacementWritten.countDown();
+                try {
+                    assertThat(allowCommit.await(10, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(interrupted);
+                }
+            }));
+            try {
+                assertThat(replacementWritten.await(10, TimeUnit.SECONDS)).isTrue();
+                var attach = pool.submit(() -> tx.executeWithoutResult(status -> {
+                    attachStarted.countDown();
+                    service.requireAttachableCv(actor, id, candidate.cv().id());
+                }));
+                assertThat(attachStarted.await(10, TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(() -> attach.get(200, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+                allowCommit.countDown();
+                replacement.get(10, TimeUnit.SECONDS);
+                assertThatThrownBy(() -> attach.get(10, TimeUnit.SECONDS))
+                    .hasCauseInstanceOf(ResponseStatusException.class)
+                    .cause().satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(409));
+            } finally {
+                allowCommit.countDown();
+            }
+        }
+    }
+
     @Test void scannerOrStorageFailureDoesNotCreatePartialCandidate() {
         when(scanner.scan(any())).thenThrow(new IllegalStateException());
         assertThatThrownBy(()->create(UUID.randomUUID(),null)).isInstanceOf(ResponseStatusException.class);

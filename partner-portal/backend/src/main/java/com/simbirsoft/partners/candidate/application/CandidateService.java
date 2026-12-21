@@ -19,6 +19,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -93,7 +94,11 @@ public class CandidateService {
         authorize(actor);
         return atomic(()->{
             var current=expected(id,version);
-            var file=documents.prepare(name,type,bytes);Instant now=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+            var file = documents.prepare(name, type, bytes);
+            Instant now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+            if (!now.isAfter(current.updatedAt())) {
+                now = current.updatedAt().plus(1, java.time.temporal.ChronoUnit.MICROS);
+            }
             var changed=new CandidateProfile(id,current.code(),current.role(),current.grade(),current.skills(),current.experienceMonths(),
                 current.description(),current.availability(),current.externalKey(),current.createdAt(),now,current.createdBy(),actor.username(),version);
             var saved=profiles.saveAndFlush(changed);
@@ -103,6 +108,27 @@ public class CandidateService {
     }
     @Transactional(readOnly=true)
     public CandidateCv.Download downloadCv(StaffPrincipal actor,UUID id) {authorize(actor);required(id);return cvs.download(id);}
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireAttachableCv(StaffPrincipal actor, UUID candidateId, UUID cvId) {
+        authorize(actor);
+        // Profile edits and CV replacements update this row before committing the new state.
+        var candidate = profiles.findWithSharedLock(candidateId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (candidate.availability() != CandidateAvailability.AVAILABLE
+                || cvs.current(candidateId).filter(cv -> cv.id().equals(cvId)).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The candidate or CV is no longer available for selection");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, CandidateSummary> summaries(StaffPrincipal actor, Collection<UUID> candidateIds) {
+        authorize(actor);
+        return profiles.findAll(candidateIds).stream().collect(Collectors.toMap(CandidateProfile::id,
+                profile -> new CandidateSummary(profile.id(), profile.code(), profile.role(), profile.grade())));
+    }
+
+    public record CandidateSummary(UUID id, String code, String role, String grade) { }
+
     private CandidateProfile required(UUID id) {return profiles.find(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));}
     private CandidateProfile expected(UUID id,long version) {
         if(version<0) throw new FieldValidationException("VALIDATION_ERROR","expectedVersion","Version is required");

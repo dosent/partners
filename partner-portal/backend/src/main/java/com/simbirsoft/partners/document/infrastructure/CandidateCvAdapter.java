@@ -68,8 +68,27 @@ public class CandidateCvAdapter implements CandidateCv {
     @Override
     @Transactional(readOnly = true)
     public Download download(UUID candidateId) {
-        var record = currentRecord(candidateId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "CV not found"));
+        return download(currentRecord(candidateId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Metadata> version(UUID candidateId, UUID cvId) {
+        return versionRecord(candidateId, cvId).map(CandidateCvAdapter::metadata);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Download download(UUID candidateId, UUID cvId) {
+        return download(versionRecord(candidateId, cvId));
+    }
+
+    private Optional<CandidateCvRecord> versionRecord(UUID candidateId, UUID cvId) {
+        return records.findByIdAndCandidateIdAndStatus(cvId, candidateId, "CLEAN");
+    }
+
+    private Download download(Optional<CandidateCvRecord> result) {
+        var record = result.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "CV not found"));
         try { return new Download(record.fileName, record.contentType, storage.get(record.objectKey)); }
         catch (RuntimeException unavailable) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "CV is temporarily unavailable");
