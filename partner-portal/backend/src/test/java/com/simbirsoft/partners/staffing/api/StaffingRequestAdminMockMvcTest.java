@@ -5,6 +5,9 @@ import com.simbirsoft.partners.access.infrastructure.SecurityConfiguration;
 import com.simbirsoft.partners.access.infrastructure.StaffAuthenticationToken;
 import com.simbirsoft.partners.access.infrastructure.PartnerAuthenticationToken;
 import com.simbirsoft.partners.audit.application.StaffingRequestAssignmentAudit;
+import com.simbirsoft.partners.candidate.application.CandidateService;
+import com.simbirsoft.partners.document.application.CandidateCv;
+import com.simbirsoft.partners.staffing.domain.StaffingCandidateLink;
 import com.simbirsoft.partners.lead.application.LeadPartnerContextLookup;
 import com.simbirsoft.partners.partner.application.PartnerProfileService;
 import com.simbirsoft.partners.staffing.application.*;
@@ -25,8 +28,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(controllers = {StaffingRequestAdminController.class, PartnerStaffingRequestController.class})
-@Import({SecurityConfiguration.class, StaffingRequestService.class})
+@WebMvcTest(controllers = {StaffingRequestAdminController.class, StaffingCandidateLinkAdminController.class,
+        PartnerStaffingRequestController.class})
+@Import({SecurityConfiguration.class, StaffingRequestService.class, StaffingCandidateLinkService.class})
 class StaffingRequestAdminMockMvcTest {
     @Autowired MockMvc mvc;
     @MockitoBean PortalModeService portalMode;
@@ -37,6 +41,9 @@ class StaffingRequestAdminMockMvcTest {
     @MockitoBean StaffingRequestAssignmentAudit audit;
     @MockitoBean PartnerApiKeyService apiKeys;
     @MockitoBean StaffingRequestAttachmentPort attachments;
+    @MockitoBean StaffingCandidateLinkStore links;
+    @MockitoBean CandidateService candidates;
+    @MockitoBean CandidateCv cvs;
     private final StaffingRequest request = StaffingRequest.create(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
             "SR-TEST", UUID.randomUUID(), new StaffingRequest.RoleRequirements("Java developer", 2, "Middle", List.of("Java"), List.of(), "Build services"),
             new StaffingRequest.WorkConditions(40, StaffingRequest.WorkMode.REMOTE, "Russia", false, null, true),
@@ -48,6 +55,7 @@ class StaffingRequestAdminMockMvcTest {
         when(staffAccess.rolesFor("actor")).thenReturn(Set.of(StaffRole.RESOURCE_MANAGER));
         when(staffAccess.rolesFor("viewer")).thenReturn(Set.of(StaffRole.PARTNER_MANAGER));
         when(staffAccess.hasPermission("actor", "staffing.request.manage")).thenReturn(true);
+        when(staffAccess.hasPermission("actor", "candidate.manage")).thenReturn(true);
         when(staffAccess.hasRole("rm.one", StaffRole.RESOURCE_MANAGER)).thenReturn(true);
         when(requests.findAny(request.id())).thenReturn(Optional.of(request));
         when(requests.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
@@ -146,8 +154,68 @@ class StaffingRequestAdminMockMvcTest {
         for (String path : List.of("/api/v1/partner/staffing-requests", "/api/v1/partner/staffing-requests/" + request.id())) {
             mvc.perform(get(path).with(authentication(new PartnerAuthenticationToken(partner)))).andExpect(status().isOk())
                     .andExpect(jsonPath("$..assignedResourceManagerUsername").isEmpty())
-                    .andExpect(jsonPath("$..assignmentHistory").isEmpty());
+                    .andExpect(jsonPath("$..assignmentHistory").isEmpty())
+                    .andExpect(jsonPath("$..candidates").doesNotExist())
+                    .andExpect(jsonPath("$..cvId").doesNotExist());
         }
+    }
+
+    @Test void linksRequireAssignmentBothPermissionsAndCsrf() throws Exception {
+        String path = BASE + "/" + request.id() + "/candidates";
+        var token = authentication(staff("actor"));
+        mvc.perform(get(path).with(token)).andExpect(status().isForbidden());
+
+        when(requests.findAny(request.id())).thenReturn(Optional.of(request.withAssignee("actor", Instant.now())));
+        when(staffAccess.hasPermission("actor", "candidate.manage")).thenReturn(false);
+        mvc.perform(get(path).with(token)).andExpect(status().isForbidden());
+
+        when(staffAccess.hasPermission("actor", "candidate.manage")).thenReturn(true);
+        mvc.perform(get(path).with(token)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        mvc.perform(post(path).with(token).contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete(path + "/" + UUID.randomUUID()).with(token).param("expectedVersion", "0"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(path).with(authentication(new PartnerAuthenticationToken(new PartnerPrincipal("yandex", "p1")))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test void linkMutationsRejectStaleVersionAndDuplicateBeforeWriting() throws Exception {
+        UUID candidateId = UUID.randomUUID();
+        UUID cvId = UUID.randomUUID();
+        String path = BASE + "/" + request.id() + "/candidates";
+        when(requests.findAny(request.id())).thenReturn(Optional.of(request.withAssignee("actor", Instant.now())));
+        String command = """
+                {"candidateId":"%s","cvId":"%s","expectedVersion":%d}
+                """;
+        mvc.perform(post(path).with(authentication(staff("actor"))).with(csrf())
+                .contentType("application/json").content(command.formatted(candidateId, cvId, 1)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"));
+        when(links.containsCandidate(request.id(), candidateId)).thenReturn(true);
+        mvc.perform(post(path).with(authentication(staff("actor"))).with(csrf())
+                .contentType("application/json").content(command.formatted(candidateId, cvId, 0)))
+                .andExpect(status().isConflict());
+        verify(requests, never()).saveAndFlush(any());
+        verify(links, never()).add(any());
+    }
+
+    @Test void downloadUsesStoredVersionAndOnlyForTheCurrentAssignee() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID candidate = UUID.randomUUID();
+        UUID cv = UUID.randomUUID();
+        String path = BASE + "/" + request.id() + "/candidates/" + id + "/cv";
+        when(requests.findAny(request.id())).thenReturn(Optional.of(request.withAssignee("actor", Instant.now())));
+        var token = authentication(staff("actor"));
+        mvc.perform(get(path).with(token)).andExpect(status().isNotFound());
+        verifyNoInteractions(cvs);
+
+        when(links.find(request.id(), id)).thenReturn(Optional.of(new StaffingCandidateLink(
+                id, request.id(), candidate, cv, "actor", Instant.now())));
+        when(cvs.download(candidate, cv)).thenReturn(new CandidateCv.Download("first.pdf", "application/pdf", new byte[]{1, 2}));
+        mvc.perform(get(path).with(token)).andExpect(status().isOk()).andExpect(content().bytes(new byte[]{1, 2}))
+                .andExpect(header().string("Cache-Control", "no-store"));
+        when(requests.findAny(request.id())).thenReturn(Optional.of(request.withAssignee("rm.one", Instant.now())));
+        mvc.perform(get(path).with(token)).andExpect(status().isForbidden());
+        verify(cvs, times(1)).download(candidate, cv);
     }
 
     private static StaffAuthenticationToken staff(String username) {

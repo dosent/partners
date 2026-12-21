@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { expect, test, completePartnerOAuth, ensurePublishedTestContent, loginAsStaff } from './support/fixtures.js';
-import { syntheticPartnerData, uniqueFixtureId } from './support/test-data.js';
+import { syntheticCandidateCv, syntheticCandidateData, syntheticPartnerData, uniqueFixtureId } from './support/test-data.js';
 import { E2E_BASE_URL } from './support/base-url.js';
 import { expectDesktopLayout } from './support/desktop-layout.js';
 
@@ -279,6 +281,147 @@ test('staffing request assignment persists and enforces staff roles without part
     if (managerContext) await managerContext.close().catch(() => {});
     if (approvedPartner) await approvedPartner.context.close().catch(() => {});
     await adminContext.close().catch(() => {});
+  }
+});
+
+test('assigned Resource Manager links a catalog candidate and preserves the attached CV version', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const admin = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const first = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const second = await browser.newContext({ baseURL: E2E_BASE_URL });
+  let approvedPartner;
+  try {
+    const adminPage = await admin.newPage();
+    await loginAsStaff(adminPage, 'ivan.neshin');
+    await ensurePublishedTestContent(admin.request);
+    const firstManager = uniqueFixtureId();
+    const secondManager = uniqueFixtureId();
+    await replaceStaffRoles(admin.request, firstManager, ['RESOURCE_MANAGER']);
+    await replaceStaffRoles(admin.request, secondManager, ['RESOURCE_MANAGER']);
+
+    const partner = syntheticPartnerData();
+    approvedPartner = await registerAndApprovePartner(browser, adminPage, partner);
+    const partnerRequest = approvedPartner.context.request;
+    const lead = await createLeadViaApi(partnerRequest, partner);
+    const title = `Staffing CV ${partner.id.slice(-8)}`;
+    const staffingPath = '/api/v1/partner/staffing-requests';
+    const createStaffing = await partnerRequest.post(staffingPath, {
+      headers: { ...await csrfHeaders(partnerRequest), 'Idempotency-Key': randomUUID() },
+      data: {
+        leadId: lead.id,
+        role: { title, headcount: 2, grade: 'Middle+', requiredSkills: ['Java'], taskDescription: 'Synthetic E2E project' },
+        work: { hoursPerWeek: 40, mode: 'REMOTE', location: 'Удалённо', startDateFlexible: true },
+        selection: { interviewRequired: true, screeningRequired: false, cvRequired: true },
+      },
+    });
+    expect(createStaffing.status(), await createStaffing.text()).toBe(200);
+    const staffing = await createStaffing.json();
+    const candidatesPath = '/api/v1/admin/candidates';
+    const staffPath = `/api/v1/admin/staffing-requests/${staffing.id}`;
+    const linksPath = `${staffPath}/candidates`;
+    const profile = syntheticCandidateData();
+    const initialCv = syntheticCandidateCv('Первое CV (Java).pdf');
+    const page = await first.newPage();
+    const nextPage = await second.newPage();
+    await loginAsStaff(page, firstManager);
+    await loginAsStaff(nextPage, secondManager);
+    const createCandidate = await first.request.post(candidatesPath, {
+      headers: { ...await csrfHeaders(first.request), 'Idempotency-Key': randomUUID() },
+      multipart: {
+        profile: { name: 'profile.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(profile)) },
+        cv: initialCv,
+      },
+    });
+    expect(createCandidate.status(), await createCandidate.text()).toBe(201);
+    const candidate = await createCandidate.json();
+
+    await page.goto('/staff/staffing-requests');
+    const requestRow = view => view.getByRole('article').filter({
+      has: view.getByRole('heading', { name: title, exact: true }),
+    });
+    const row = requestRow(page);
+    const openCandidates = row.getByRole('button', { name: 'Кандидаты', exact: true });
+    await expect(row).toContainText('Ответственный: Не назначен');
+    await expect(openCandidates).toHaveCount(0);
+    expect((await first.request.get(linksPath)).status()).toBe(403);
+    const unassignedLink = await first.request.post(linksPath, {
+      headers: await csrfHeaders(first.request),
+      data: { candidateId: candidate.id, cvId: candidate.cv.id, expectedVersion: 0 },
+    });
+    expect(unassignedLink.status()).toBe(403);
+
+    const assignee = row.getByRole('combobox', { name: `Ответственный для заявки ${staffing.number}` });
+    await assignee.selectOption(firstManager);
+    await row.getByRole('button', { name: 'Сохранить назначение' }).click();
+    await expect(row).toContainText(`Ответственный: ${firstManager}`);
+    await openCandidates.click();
+    const panel = page.getByRole('region', { name: 'Кандидаты', exact: true });
+    await panel.getByRole('searchbox', { name: 'Поиск кандидатов' }).fill(profile.role);
+    await panel.getByRole('button', { name: 'Найти', exact: true }).click();
+    await panel.getByRole('button', { name: 'Выбрать', exact: true }).click();
+    await expect(panel.getByText(initialCv.name, { exact: true })).toBeVisible();
+    await panel.getByRole('button', { name: 'Прикрепить CV', exact: true }).click();
+    await expect(panel.getByRole('button', { name: 'Скачать CV', exact: true })).toBeVisible();
+
+    const links = await first.request.get(linksPath);
+    expect(links.status()).toBe(200);
+    const persisted = await links.json();
+    expect(persisted.items).toMatchObject([{ candidateId: candidate.id, cvId: candidate.cv.id }]);
+    const cvPath = `${linksPath}/${persisted.items[0].id}/cv`;
+    const replacement = syntheticCandidateCv('Новое CV.pdf');
+    const replaceCv = await first.request.put(`${candidatesPath}/${candidate.id}/cv`, {
+      headers: await csrfHeaders(first.request),
+      multipart: { expectedVersion: String(candidate.version), cv: replacement },
+    });
+    expect(replaceCv.status(), await replaceCv.text()).toBe(200);
+    expect((await replaceCv.json()).cv.fileName).toBe(replacement.name);
+
+    await page.reload();
+    await openCandidates.click();
+    const oldCv = panel.getByRole('button', { name: 'Скачать CV', exact: true });
+    await expect(panel.getByText(initialCv.name, { exact: true })).toBeVisible();
+    for (const width of [1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectDesktopLayout(page, 'Скачать CV');
+    }
+    const downloadReady = page.waitForEvent('download');
+    await oldCv.click();
+    const download = await downloadReady;
+    expect(download.suggestedFilename()).toBe(initialCv.name);
+    expect(await readFile(await download.path())).toEqual(initialCv.buffer);
+
+    // Reassignment must use the version returned after the candidate was attached.
+    await assignee.selectOption(secondManager);
+    await row.getByRole('button', { name: 'Сохранить назначение' }).click();
+    await expect(row).toContainText(`Ответственный: ${secondManager}`);
+    await expect(openCandidates).toHaveCount(0);
+    expect((await first.request.get(linksPath)).status()).toBe(403);
+    expect((await first.request.get(cvPath)).status()).toBe(403);
+
+    const partnerView = await partnerRequest.get(`${staffingPath}/${staffing.id}`);
+    expect(partnerView.status()).toBe(200);
+    const projection = await partnerView.text();
+    expect(projection).not.toContain(candidate.id);
+    expect(projection).not.toContain(initialCv.name);
+    for (const path of [linksPath, cvPath]) {
+      expect([401, 403]).toContain((await partnerRequest.get(path)).status());
+    }
+
+    await nextPage.goto('/staff/staffing-requests');
+    await requestRow(nextPage).getByRole('button', { name: 'Кандидаты', exact: true }).click();
+    const nextPanel = nextPage.getByRole('region', { name: 'Кандидаты', exact: true });
+    await expect(nextPanel.getByText(initialCv.name, { exact: true })).toBeVisible();
+    const inherited = await second.request.get(cvPath);
+    expect(inherited.status()).toBe(200);
+    expect(await inherited.body()).toEqual(initialCv.buffer);
+    await nextPanel.getByRole('button', { name: 'Убрать', exact: true }).click();
+    await expect(nextPanel.getByText(initialCv.name, { exact: true })).toHaveCount(0);
+    expect((await second.request.get(cvPath)).status()).toBe(404);
+    const currentCv = await second.request.get(`${candidatesPath}/${candidate.id}/cv`);
+    expect(currentCv.status()).toBe(200);
+    expect(await currentCv.body()).toEqual(replacement.buffer);
+  } finally {
+    await Promise.allSettled([approvedPartner?.context.close(), first.close(), second.close(), admin.close()]);
   }
 });
 

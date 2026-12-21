@@ -17,6 +17,13 @@ import java.util.List;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.simbirsoft.partners.staffing.domain.StaffingRequest;
 import com.simbirsoft.partners.staffing.application.StaffingRequestService;
+import com.simbirsoft.partners.staffing.application.StaffingCandidateLinkService;
+import com.simbirsoft.partners.staffing.domain.StaffingCandidateLink;
+import com.simbirsoft.partners.candidate.application.CandidateService;
+import com.simbirsoft.partners.document.application.CandidateCv;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.simbirsoft.partners.access.application.StaffPrincipal;
 import com.simbirsoft.partners.access.application.StaffRole;
 import com.simbirsoft.partners.access.application.StaffRoleLookup;
@@ -55,12 +62,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @TestPropertySource(properties = {"spring.liquibase.enabled=true"})
 @Import({JpaStaffingRequestStore.class, StaffingRequestService.class, JpaStaffingRequestAssignmentAudit.class,
-        StaffingRequestPersistenceTest.JsonConfiguration.class})
+        JpaStaffingCandidateLinkStore.class, StaffingCandidateLinkService.class, StaffingRequestPersistenceTest.JsonConfiguration.class})
 class StaffingRequestPersistenceTest {
     @Container static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
     @Autowired StaffingRequestJpaRepository repository;
     @Autowired EntityManager entityManager;
     @Autowired StaffingRequestService service;
+    @Autowired JpaStaffingCandidateLinkStore links;
+    @Autowired StaffingCandidateLinkService candidateLinks;
+    @MockitoBean CandidateService candidates;
+    @MockitoBean CandidateCv cvs;
     @Autowired PlatformTransactionManager transactions;
     @Autowired JdbcTemplate jdbc;
     @MockitoBean StaffRoleLookup staffRoles;
@@ -141,6 +152,108 @@ class StaffingRequestPersistenceTest {
         assertThat(auditCount(request.id())).isZero();
     }
 
+    @Test
+    void linkStoreKeepsMultipleCandidatesAndRejectsDuplicate() {
+        var request = createRequest();
+        repository.saveAndFlush(StaffingRequestRecord.from(request, json));
+        assertThat(links.list(request.id())).isEmpty();
+
+        var first = link(request.id(), UUID.randomUUID(), Instant.parse("2026-10-06T12:00:00Z"));
+        var second = link(request.id(), UUID.randomUUID(), Instant.parse("2026-10-06T13:00:00Z"));
+        links.add(first);
+        links.add(second);
+        entityManager.clear();
+        assertThat(links.list(request.id())).containsExactly(first, second);
+        assertThat(links.find(UUID.randomUUID(), first.id())).isEmpty();
+        assertThatThrownBy(() -> links.add(link(request.id(), first.candidateId(), second.addedAt())))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void candidateMutationAndAssignmentShareOneVersion() {
+        var request = persistedRequest();
+        allowAssignment();
+        when(staffRoles.hasPermission("rm.one", "staffing.request.manage")).thenReturn(true);
+        when(staffRoles.hasPermission("rm.one", "candidate.manage")).thenReturn(true);
+        UUID id = UUID.randomUUID();
+        UUID cv = UUID.randomUUID();
+        when(candidates.summaries(any(), eq(List.of(id))))
+                .thenReturn(Map.of(id, new CandidateService.CandidateSummary(id, "C-1", "Java", "Middle")));
+        when(cvs.version(id, cv)).thenReturn(Optional.of(
+                new CandidateCv.Metadata(cv, 1, "resume.pdf", "application/pdf", 10, "", request.createdAt())));
+
+        var actor = new StaffPrincipal("actor");
+        var manager = new StaffPrincipal("rm.one");
+        service.assignResourceManager(actor, request.id(), "rm.one", 0);
+        var added = candidateLinks.add(manager, request.id(), id, cv, 1);
+        assertThat(added.version()).isEqualTo(2);
+        assertThat(added.items()).singleElement().extracting(StaffingCandidateLinkService.Item::cvId).isEqualTo(cv);
+        assertThatThrownBy(() -> service.assignResourceManager(actor, request.id(), "rm.two", 1))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("409");
+        var removed = candidateLinks.remove(manager, request.id(), added.items().getFirst().id(), 2);
+        assertThat(removed.version()).isEqualTo(3);
+        assertThat(removed.items()).isEmpty();
+        assertThat(candidateLinks.list(manager, request.id())).isEqualTo(removed);
+    }
+
+    @Test @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void assignmentWinningRaceRollsBackCandidateAdd() {
+        var request = persistedRequest();
+        allowAssignment();
+        var actor = new StaffPrincipal("actor");
+        var manager = new StaffPrincipal("rm.one");
+        when(staffRoles.hasPermission("rm.one", "staffing.request.manage")).thenReturn(true);
+        when(staffRoles.hasPermission("rm.one", "candidate.manage")).thenReturn(true);
+        service.assignResourceManager(actor, request.id(), "rm.one", 0);
+        doAnswer(call -> {
+            var concurrent = new TransactionTemplate(transactions);
+            concurrent.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            concurrent.executeWithoutResult(status -> service.assignResourceManager(actor, request.id(), "rm.two", 1));
+            return null;
+        }).when(candidates).requireAttachableCv(eq(manager), any(), any());
+
+        assertThatThrownBy(() -> candidateLinks.add(manager, request.id(), UUID.randomUUID(), UUID.randomUUID(), 1))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+        assertThat(links.list(request.id())).isEmpty();
+        assertThat(store.findAny(request.id())).get().extracting(StaffingRequest::assignedResourceManagerUsername)
+                .isEqualTo("rm.two");
+    }
+
+    @Test @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void listingKeepsAuthorizationAndLinksInTheSameSnapshot() {
+        var request = persistedRequest();
+        allowAssignment();
+        var manager = new StaffPrincipal("rm.one");
+        when(staffRoles.hasPermission("rm.one", "staffing.request.manage")).thenReturn(true);
+        when(staffRoles.hasPermission("rm.one", "candidate.manage")).thenReturn(true);
+        service.assignResourceManager(new StaffPrincipal("actor"), request.id(), "rm.one", 0);
+        var addedByNewManager = new StaffingCandidateLink(UUID.randomUUID(), request.id(),
+                UUID.randomUUID(), UUID.randomUUID(), "rm.two", Instant.now());
+        doAnswer(call -> {
+            var loaded = call.callRealMethod();
+            var concurrent = new TransactionTemplate(transactions);
+            concurrent.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            concurrent.executeWithoutResult(status -> {
+                jdbc.update("update staffing_request set assigned_resource_manager_username = 'rm.two', "
+                        + "version = version + 1 where id = ?", request.id());
+                links.add(addedByNewManager);
+            });
+            return loaded;
+        }).doCallRealMethod().when(store).findAny(request.id());
+
+        var previousSnapshot = candidateLinks.list(manager, request.id());
+        assertThat(previousSnapshot.version()).isEqualTo(1);
+        assertThat(previousSnapshot.items()).isEmpty();
+        assertThatThrownBy(() -> candidateLinks.list(manager, request.id()))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("403");
+    }
+
+    private static StaffingCandidateLink link(UUID requestId, UUID candidateId, Instant at) {
+        return new StaffingCandidateLink(UUID.randomUUID(), requestId, candidateId, UUID.randomUUID(), "rm.one", at);
+    }
+
     private StaffingRequest persistedRequest() {
         return new TransactionTemplate(transactions).execute(status ->
                 repository.saveAndFlush(StaffingRequestRecord.from(createRequest(), json)).toDomain(json));
@@ -214,7 +327,7 @@ class StaffingRequestPersistenceTest {
             database.setLiquibaseSchemaName("assignment_upgrade");
             var liquibase = new Liquibase("db/changelog/db.changelog-master.yaml",
                     new ClassLoaderResourceAccessor(), database);
-            int previousChangeSetCount = liquibase.getDatabaseChangeLog().getChangeSets().size() - 2;
+            int previousChangeSetCount = liquibase.getDatabaseChangeLog().getChangeSets().size() - 1;
             liquibase.update(previousChangeSetCount, new Contexts(), new LabelExpression());
             connection.createStatement().execute("""
                     insert into partner_application (id, identity_provider, external_subject, status, version)
@@ -241,6 +354,10 @@ class StaffingRequestPersistenceTest {
                 assertThat(rows.getLong("version")).isEqualTo(7);
                 assertThat(rows.getString("assigned_resource_manager_username")).isNull();
                 assertThat(rows.next()).isFalse();
+            }
+            try (var rows = connection.createStatement().executeQuery("select count(*) from staffing_request_candidate")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getLong(1)).isZero();
             }
         }
     }

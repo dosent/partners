@@ -18,13 +18,13 @@ async function csrfHeaders() {
   return token ? { [csrf.headerName ?? csrf.header ?? 'X-XSRF-TOKEN']: token } : {};
 }
 const candidateUrl = id => `${API}/${encodeURIComponent(id)}`;
-export async function getCandidates({ q = '', availability = 'AVAILABLE', page = 0, size = 20 } = {}) {
+export async function getCandidates({ q = '', availability = 'AVAILABLE', page = 0, size = 20, signal } = {}) {
   const params = new URLSearchParams({ q, page: String(page), size: String(size) });
   params.set('availability', availability || 'ALL');
-  return decode(await fetch(`${API}?${params}`, { credentials: 'include' }));
+  return decode(await fetch(`${API}?${params}`, { credentials: 'include', signal }));
 }
-export async function getCandidate(id) {
-  return decode(await fetch(candidateUrl(id), { credentials: 'include' }));
+export async function getCandidate(id, { signal } = {}) {
+  return decode(await fetch(candidateUrl(id), { credentials: 'include', signal }));
 }
 export async function createCandidate({ profile, cv, idempotencyKey = createRequestId() }) {
   const headers = await csrfHeaders();

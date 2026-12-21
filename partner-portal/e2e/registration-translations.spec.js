@@ -26,7 +26,7 @@ async function openEditor(page, username = 'ivan.neshin') {
   await expect(page.getByRole('button', { name: 'Импорт JSON' })).toBeEnabled();
 }
 
-test('one file replaces test labels in all three drafts and preserves published documents', async ({ page }) => {
+test('one file replaces included labels in all three drafts and preserves other labels and documents', async ({ page }) => {
   const request = page.context().request;
   const snapshots = {};
   for (const locale of locales) {
@@ -67,8 +67,8 @@ test('one file replaces test labels in all three drafts and preserves published 
     const publicResponse = await request.get(`/api/v1/public/registration-content/${locale.toUpperCase()}`);
     expect(publicResponse.status()).toBe(200);
     const published = await publicResponse.json();
-    expect(published.strings['portal.profile.title']).toBe(bundle.locales[locale]['portal.profile.title']);
-    expect(Object.values(published.strings).some(value => /^E2E (RU|KZ|EN) /i.test(value))).toBe(false);
+    expect(published.strings).toMatchObject(bundle.locales[locale]);
+    expect(published.strings['staffCandidates.title']).toBe(original.draft.strings['staffCandidates.title']);
     expect(published.offers.INDIVIDUAL.body).toBe(original.draft.offers.INDIVIDUAL.body);
   }
 

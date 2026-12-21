@@ -10,6 +10,8 @@ public interface CandidateCv {
     Metadata store(UUID candidateId, PreparedDocument file, String actor, Instant now);
     Optional<Metadata> current(UUID candidateId);
     Download download(UUID candidateId);
+    Optional<Metadata> version(UUID candidateId, UUID cvId);
+    Download download(UUID candidateId, UUID cvId);
 
     @Schema(description = "Метаданные текущей проверенной версии CV без ключа объектного хранилища")
     record Metadata(UUID id, long version, String fileName, String contentType, long size,
