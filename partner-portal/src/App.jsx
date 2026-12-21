@@ -142,11 +142,16 @@ function StaffPortal() {
  const navigate=target=>{window.history.pushState({},'',target);setPath(target);};
  const acceptSession=value=>{setSession(value);setError('');navigate(value.accessState==='ACCESS_PENDING'?'/staff/access/pending':'/staff');};
  const refreshSession=async()=>{setLoading(true);setError('');try{const value=await getStaffSession();setSession(value);if(value.accessState==='ACTIVE')navigate('/staff');}catch(requestError){setError(requestError.message);}finally{setLoading(false);}};
+ const refreshOwnRoles=async()=>{
+  const updated=await getStaffSession();
+  setSession(updated);
+  return updated.permissions.includes('staff.access.manage');
+ };
  const signOut=async()=>{try{await logoutStaff();}catch(requestError){setError(requestError.message);}finally{setSession(null);navigate('/staff/login');}};
  if(loading)return <div className="staff-loading" role="status">Проверяем доступ…</div>;
  if(!session)return <StaffLoginPage onAuthenticated={acceptSession}/>;
  if(session.accessState==='ACCESS_PENDING')return <StaffAccessPendingPage session={session} onRecheck={refreshSession} onLogout={signOut} loading={loading} error={error}/>;
- if(path==='/staff/access/roles')return <StaffRoleManagementPage session={session} onBack={()=>navigate('/staff')} onLogout={signOut}/>;
+ if(path==='/staff/access/roles')return <StaffRoleManagementPage session={session} onOwnRolesSaved={refreshOwnRoles} onBack={()=>navigate('/staff')} onLogout={signOut}/>;
  if(path==='/staff/moderation')return <StaffModerationPage session={session} onBack={()=>navigate('/staff')} onLogout={signOut}/>;
  if(path==='/staff/leads')return <StaffLeadManagementPage session={session} onBack={()=>navigate('/staff')} onLogout={signOut}/>;
  if(path==='/staff/staffing-requests')return <StaffStaffingRequestsPage session={session} onBack={()=>navigate('/staff')} onLogout={signOut}/>;

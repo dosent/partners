@@ -74,3 +74,36 @@ test('administrator grants a role and cannot remove bootstrap SYSTEM_ADMIN', asy
     await page.context().close();
   }
 });
+
+test('staff navigation reflects changes to the signed-in administrator’s roles', async ({ page }) => {
+  const username = 'ivan.neshin';
+  const session = await loginAsStaff(page, username);
+  const staffingButton = page.getByRole('button', { name: 'Заявки на специалистов' });
+  const accessButton = page.getByRole('button', { name: 'Управление доступом' });
+
+  async function setResourceManager(enabled) {
+    await accessButton.click();
+    await page.getByRole('row', { name: /ivan\.neshin/ }).getByRole('button', { name: 'Изменить' }).click();
+    await page.getByLabel('Менеджер ресурсов').setChecked(enabled);
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Сохранить роли' }).click();
+    await expect(page.getByRole('status')).toContainText('сохранены роли');
+    await page.getByRole('button', { name: 'Вернуться в кабинет' }).click();
+  }
+
+  try {
+    await expect(staffingButton).toHaveCount(0);
+    await setResourceManager(true);
+    await staffingButton.click();
+    await expect(page.getByRole('heading', { name: 'Заявки на специалистов' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Обновить' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Вернуться в кабинет' }).click();
+
+    await setResourceManager(false);
+    await expect(staffingButton).toHaveCount(0);
+    expect((await page.request.get('/api/v1/admin/staffing-requests')).status()).toBe(403);
+  } finally {
+    const response = await replaceRoles(page.request, username, session.roles);
+    expect(response.ok(), 'restore original administrator roles').toBe(true);
+  }
+});
