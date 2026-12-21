@@ -15,7 +15,7 @@ const rolesFrom = payload => payload.roles ?? payload.data?.roles ?? [];
 const usersFrom = payload => payload.users ?? payload.data?.users ?? [];
 const roleTitle = role => roleOptions.find(([value]) => value === role)?.[1] ?? role;
 
-export function StaffRoleManagementPage({ session, onBack, onLogout }) {
+export function StaffRoleManagementPage({ session, onOwnRolesSaved, onBack, onLogout }) {
   const [users, setUsers] = useState([]);
   const [filter, setFilter] = useState('');
   const [newUsername, setNewUsername] = useState('');
@@ -76,6 +76,7 @@ export function StaffRoleManagementPage({ session, onBack, onLogout }) {
       const savedUsername = result.username ?? result.data?.username ?? foundUsername;
       setRoles(savedRoles);
       setFoundUsername(savedUsername);
+      if (savedUsername === session.username && !await onOwnRolesSaved()) return;
       await refreshUsers();
       setNewUsername('');
       setNotice(`Для «${savedUsername}» сохранены роли: ${savedRoles.length ? savedRoles.map(roleTitle).join(', ') : 'нет назначенных ролей'}.`);
