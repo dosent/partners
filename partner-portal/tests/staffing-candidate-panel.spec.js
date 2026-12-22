@@ -4,13 +4,13 @@ import { registrationContentFixture } from '../e2e/support/test-data.js';
 async function openCandidatePanel(page, { initialLink = false, conflict = false } = {}) {
   const requestId = 'staffing-request';
   const catalogCv = { id: 'selection-cv', fileName: `${'ОбновлённоеРезюме'.repeat(12)}.pdf` };
-  const candidate = { id: 'candidate-1', role: 'Разработчик'.repeat(12),
+  const candidate = { id: 'candidate-1', fullName: 'Тестовый Кандидат', role: 'Разработчик'.repeat(12),
     code: 'CAND-01', grade: 'Senior', availability: 'AVAILABLE' };
   const originalCv = { id: 'initial-cv', fileName: `${'ИсходноеРезюме'.repeat(12)}.pdf` };
   const link = { ...candidate, id: 'saved-link', candidateId: candidate.id,
     cvId: originalCv.id, cvFileName: originalCv.fileName };
   const content = registrationContentFixture();
-  let state = { version: 3, items: initialLink ? [link] : [] };
+  let state = { version: 3, status: 'NEW', items: initialLink ? [link] : [] };
 
   await page.route('**/api/v1/**', route => {
     const request = route.request();
@@ -35,7 +35,7 @@ async function openCandidatePanel(page, { initialLink = false, conflict = false 
           candidateId: candidate.id, cvId: catalogCv.id, expectedVersion: state.version,
         });
         if (conflict) return json({ code: 'CONCURRENT_MODIFICATION' }, 409);
-        state = { version: state.version + 1,
+        state = { ...state, version: state.version + 1,
           items: [{ ...link, cvId: catalogCv.id, cvFileName: catalogCv.fileName }] };
       }
       return json(state);
@@ -59,7 +59,9 @@ for (const [width, height] of [[1024, 800], [1280, 800], [1440, 900], [1920, 108
     const { panel, link } = await openCandidatePanel(page, { initialLink: true });
     const attached = panel.getByRole('list', { name: 'Прикреплённые кандидаты' });
     await expect(attached.getByText(link.cvFileName)).toBeVisible();
-    await expect(panel.getByRole('list', { name: 'Результаты поиска' }).getByRole('button', { name: 'Выбрать' })).toBeDisabled();
+    await expect(panel.getByRole('list', { name: 'Результаты поиска' })).toHaveCount(0);
+    await panel.getByRole('searchbox').fill('Тестовый Кандидат');
+    await expect(panel.getByRole('list', { name: 'Результаты поиска' }).getByText('Уже прикреплён')).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const file = await attached.getByText(link.cvFileName).boundingBox();
     const button = await attached.getByRole('button', { name: 'Скачать CV' }).boundingBox();
@@ -70,6 +72,7 @@ for (const [width, height] of [[1024, 800], [1280, 800], [1440, 900], [1920, 108
 test('candidate list refreshes after conflict and requires selection again', async ({ page }) => {
   const { panel, catalogCv } = await openCandidatePanel(page, { conflict: true });
   await expect(panel.getByText('Кандидаты ещё не прикреплены')).toBeVisible();
+  await panel.getByRole('searchbox').fill('Тестовый Кандидат');
   const results = panel.getByRole('list', { name: 'Результаты поиска' });
   await results.getByRole('button', { name: 'Выбрать' }).click();
   await expect(results.getByText(catalogCv.fileName)).toBeVisible();

@@ -207,7 +207,7 @@ export function StaffCandidatesPage({ session, onBack, onLogout }) {
       {!loading && !error && queue?.items.length === 0 && <p className="candidate-state">{text.empty}</p>}
       {!loading && queue && !error && <>
         <div className="candidate-list">{queue.items.map(item => <article className="candidate-row" key={item.id}>
-          <div className="candidate-summary"><span className="staff-eyebrow">{item.code}</span><h2>{item.role}</h2>
+          <div className="candidate-summary"><span className="staff-eyebrow">{item.code}</span><h2>{item.fullName || item.role}</h2>{item.fullName && <p>{item.role}</p>}
             {item.grade && <p>{item.grade}</p>}<p>{item.skills.join(', ')}</p>
             <p>{text.years}: {Math.floor(item.experienceMonths / 12)} · {text.months}: {item.experienceMonths % 12}</p>
             <p className="candidate-availability">{label(item.availability)}</p><strong>{rate(item.hourlyRate)}</strong>
@@ -219,7 +219,7 @@ export function StaffCandidatesPage({ session, onBack, onLogout }) {
       </>}
     </>}
     {view === 'details' && selected && <article className="candidate-details">
-      <div className="candidate-detail-header"><div><p className="staff-eyebrow">{selected.code}</p><h2>{selected.role}</h2></div>
+      <div className="candidate-detail-header"><div><p className="staff-eyebrow">{selected.code}</p><h2>{selected.fullName || selected.role}</h2>{selected.fullName && <p>{selected.role}</p>}</div>
         <button className="primary" onClick={() => { clearFeedback(); setView('edit'); }} disabled={busy}>{text.edit}</button></div>
       <dl className="candidate-detail-grid">
         <div><dt>{text.grade}</dt><dd>{selected.grade || '—'}</dd></div><div><dt>{text.externalKey}</dt><dd>{selected.externalKey || '—'}</dd><small>{text.externalHelp}</small></div>

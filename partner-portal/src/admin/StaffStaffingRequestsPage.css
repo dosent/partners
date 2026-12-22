@@ -43,7 +43,7 @@
 }
 
 .staff-candidate-panel-heading { justify-content: space-between; }
-.staff-candidate-panel-heading h3 { font-size: 16px; }
+.staff-candidate-panel h3 { font-size: 16px; margin: 0; }
 .staff-candidate-panel p { margin: 0; font-size: 14px; }
 
 .staff-candidate-panel-list {
@@ -56,7 +56,7 @@
 
 .staff-candidate-panel-list li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
   align-items: start;
   gap: 12px;
   padding: 12px;
@@ -74,7 +74,12 @@
 }
 
 .staff-candidate-panel-search label { font-size: 14px; font-weight: 600; }
+.staff-candidate-file { display: grid; gap: 8px; }
+.staff-candidate-file a { width: fit-content; max-width: 100%; }
+.staff-candidate-completion { padding-top: 16px; border-top: 1px solid var(--ui-border); }
+
 .staff-candidate-panel-search input {
+  min-height: var(--ui-field-height);
   flex: 1 1 15rem;
   max-width: 100%;
   border: 1px solid var(--ui-border);

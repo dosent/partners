@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 018-candidate-full-name
+      author: partners
+      changes:
+        - addColumn:
+            tableName: candidate_profile
+            columns:
+              - column:
+                  name: full_name
+                  type: varchar(200)

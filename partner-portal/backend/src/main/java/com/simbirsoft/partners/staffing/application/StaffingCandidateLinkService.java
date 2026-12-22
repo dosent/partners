@@ -6,6 +6,7 @@ import com.simbirsoft.partners.candidate.application.CandidateService;
 import com.simbirsoft.partners.document.application.CandidateCv;
 import com.simbirsoft.partners.staffing.domain.StaffingCandidateLink;
 import com.simbirsoft.partners.staffing.domain.StaffingRequest;
+import com.simbirsoft.partners.staffing.domain.StaffingRequestStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -43,7 +44,7 @@ public class StaffingCandidateLinkService {
     @Transactional
     public Result add(StaffPrincipal actor, UUID requestId, UUID candidateId, UUID cvId, long expectedVersion) {
         StaffingRequest request = requireAssignment(actor, requestId);
-        requireVersion(request, expectedVersion);
+        requireOpenSelection(request, expectedVersion);
         if (links.containsCandidate(requestId, candidateId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Candidate is already linked");
         }
@@ -57,11 +58,22 @@ public class StaffingCandidateLinkService {
     @Transactional
     public Result remove(StaffPrincipal actor, UUID requestId, UUID linkId, long expectedVersion) {
         StaffingRequest request = requireAssignment(actor, requestId);
-        requireVersion(request, expectedVersion);
+        requireOpenSelection(request, expectedVersion);
         StaffingCandidateLink link = requireLink(requestId, linkId);
         StaffingRequest saved = requests.saveAndFlush(request.withCandidateLinksChanged(Instant.now()));
         links.remove(link);
         return result(actor, saved);
+    }
+
+    @Transactional
+    public Result complete(StaffPrincipal actor, UUID requestId, long expectedVersion) {
+        StaffingRequest request = requireAssignment(actor, requestId);
+        requireOpenSelection(request, expectedVersion);
+        var current = links.list(requestId);
+        if (current.isEmpty() || current.stream().anyMatch(link -> cvs.version(link.candidateId(), link.cvId()).isEmpty())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Selection requires at least one candidate with a checked CV for each link");
+        }
+        return result(actor, requests.saveAndFlush(request.completeSelection(Instant.now())));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -73,7 +85,7 @@ public class StaffingCandidateLinkService {
 
     private Result result(StaffPrincipal actor, StaffingRequest request) {
         List<StaffingCandidateLink> currentLinks = links.list(request.id());
-        if (currentLinks.isEmpty()) return new Result(request.version(), List.of());
+        if (currentLinks.isEmpty()) return new Result(request.version(), request.status(), List.of());
 
         var summaries = candidates.summaries(actor, currentLinks.stream().map(StaffingCandidateLink::candidateId).toList());
         var items = currentLinks.stream().map(link -> {
@@ -82,9 +94,9 @@ public class StaffingCandidateLinkService {
                     new IllegalStateException("Attached CV version does not exist"));
             if (profile == null) throw new IllegalStateException("Linked candidate does not exist");
             return new Item(link.id(), link.candidateId(), profile.code(), profile.role(), profile.grade(),
-                    link.cvId(), cv.fileName());
+                    link.cvId(), cv.fileName(), profile.fullName(), profile.skills());
         }).toList();
-        return new Result(request.version(), items);
+        return new Result(request.version(), request.status(), items);
     }
 
     private StaffingRequest requireAssignment(StaffPrincipal actor, UUID requestId) {
@@ -108,13 +120,16 @@ public class StaffingCandidateLinkService {
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Candidate link not found"));
     }
 
-    private static void requireVersion(StaffingRequest request, long expectedVersion) {
+    private static void requireOpenSelection(StaffingRequest request, long expectedVersion) {
         if (request.version() != expectedVersion) {
             throw new OptimisticLockingFailureException("Staffing request was changed");
         }
+        if (request.status() != StaffingRequestStatus.NEW) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Selection is already complete");
+        }
     }
 
-    public record Result(long version, List<Item> items) { }
+    public record Result(long version, StaffingRequestStatus status, List<Item> items) { }
 
-    public record Item(UUID id, UUID candidateId, String code, String role, String grade, UUID cvId, String cvFileName) { }
+    public record Item(UUID id, UUID candidateId, String code, String role, String grade, UUID cvId, String cvFileName, String fullName, List<String> skills) { }
 }

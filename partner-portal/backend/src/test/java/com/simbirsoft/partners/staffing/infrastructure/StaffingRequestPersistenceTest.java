@@ -178,7 +178,7 @@ class StaffingRequestPersistenceTest {
         UUID id = UUID.randomUUID();
         UUID cv = UUID.randomUUID();
         when(candidates.summaries(any(), eq(List.of(id))))
-                .thenReturn(Map.of(id, new CandidateService.CandidateSummary(id, "C-1", "Java", "Middle")));
+                .thenReturn(Map.of(id, new CandidateService.CandidateSummary(id, "C-1", "Java", "Middle", "Test Candidate", List.of("Java"))));
         when(cvs.version(id, cv)).thenReturn(Optional.of(
                 new CandidateCv.Metadata(cv, 1, "resume.pdf", "application/pdf", 10, "", request.createdAt())));
 
@@ -195,6 +195,19 @@ class StaffingRequestPersistenceTest {
         assertThat(removed.version()).isEqualTo(3);
         assertThat(removed.items()).isEmpty();
         assertThat(candidateLinks.list(manager, request.id())).isEqualTo(removed);
+        assertThatThrownBy(() -> candidateLinks.complete(manager, request.id(), 3))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("409");
+        var reattached = candidateLinks.add(manager, request.id(), id, cv, 3);
+        assertThatThrownBy(() -> candidateLinks.complete(manager, request.id(), 3))
+                .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
+        var completed = candidateLinks.complete(manager, request.id(), reattached.version());
+        assertThat(completed.status().name()).isEqualTo("SELECTION_COMPLETED");
+        assertThat(completed.version()).isEqualTo(5);
+        assertThat(candidateLinks.list(manager, request.id())).isEqualTo(completed);
+        assertThatThrownBy(() -> candidateLinks.remove(manager, request.id(), completed.items().getFirst().id(), 5))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("409");
     }
 
     @Test @Transactional(propagation = Propagation.NOT_SUPPORTED)

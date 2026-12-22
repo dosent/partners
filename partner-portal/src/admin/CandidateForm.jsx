@@ -11,6 +11,7 @@ const fieldName = field => ({ 'hourlyRate.amount': 'amount', 'hourlyRate.currenc
 export function CandidateForm({ initialValue, text, onSave, onCancel, busy, fieldErrors = [], uncertain = false, retryNeedsFile = false }) {
   const editing = Boolean(initialValue?.id);
   const [values, setValues] = useState(() => ({
+    fullName: initialValue?.fullName ?? '',
     role: initialValue?.role ?? '', grade: initialValue?.grade ?? '', externalKey: initialValue?.externalKey ?? '',
     skills: initialValue?.skills?.join(', ') ?? '',
     experienceYears: initialValue ? String(Math.floor(initialValue.experienceMonths / 12)) : '',
@@ -34,6 +35,7 @@ export function CandidateForm({ initialValue, text, onSave, onCancel, busy, fiel
     const years = Number(values.experienceYears), months = Number(values.experienceMonths);
     const amount = values.amount.trim();
     const invalid = {
+      fullName: values.fullName.trim().length > 200,
       role: !values.role.trim() || values.role.trim().length > 200,
       grade: values.grade.trim().length > 80,
       externalKey: values.externalKey.trim().length > 200 || /[\u0000-\u001f\u007f-\u009f]/.test(values.externalKey),
@@ -51,7 +53,7 @@ export function CandidateForm({ initialValue, text, onSave, onCancel, busy, fiel
     submitLock.current = true;
     try {
       await onSave({ profile: {
-        role: values.role.trim(), grade: values.grade.trim() || null, externalKey: values.externalKey.trim() || null,
+        fullName: values.fullName.trim(), role: values.role.trim(), grade: values.grade.trim() || null, externalKey: values.externalKey.trim() || null,
         skills, experienceMonths: years * 12 + months, description: values.description.trim(),
         availability: values.availability, hourlyRate: { amount, currency: values.currency.trim() },
       }, cv: file });
@@ -71,6 +73,7 @@ export function CandidateForm({ initialValue, text, onSave, onCancel, busy, fiel
     {Object.values(errors).some(Boolean) && <p className="staff-error" role="alert">{errors.cv ? text.invalidFile : text.invalid}</p>}
     {uncertain && <p className="candidate-note" role="status">{text.retryHelp}</p>}
     <div className="candidate-fields">
+      {field('fullName', text.fullName, props => <input {...props} maxLength={200}/>)}
       {field('role', text.role, props => <input {...props} required maxLength={200}/>)}
       {field('grade', text.grade, props => <input {...props} maxLength={80}/>)}
       {field('externalKey', text.externalKey, props => <input {...props} maxLength={200}/>, text.externalHelp)}

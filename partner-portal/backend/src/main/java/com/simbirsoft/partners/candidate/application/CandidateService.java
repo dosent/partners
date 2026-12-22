@@ -100,7 +100,7 @@ public class CandidateService {
                 now = current.updatedAt().plus(1, java.time.temporal.ChronoUnit.MICROS);
             }
             var changed=new CandidateProfile(id,current.code(),current.role(),current.grade(),current.skills(),current.experienceMonths(),
-                current.description(),current.availability(),current.externalKey(),current.createdAt(),now,current.createdBy(),actor.username(),version);
+                current.description(),current.availability(),current.externalKey(),current.createdAt(),now,current.createdBy(),actor.username(),version,current.fullName());
             var saved=profiles.saveAndFlush(changed);
             var cv=cvs.store(id,file,actor.username(),now);
             return new CandidateDetails(saved,rates.findAll(Set.of(id)).get(id),cv);
@@ -124,10 +124,10 @@ public class CandidateService {
     public Map<UUID, CandidateSummary> summaries(StaffPrincipal actor, Collection<UUID> candidateIds) {
         authorize(actor);
         return profiles.findAll(candidateIds).stream().collect(Collectors.toMap(CandidateProfile::id,
-                profile -> new CandidateSummary(profile.id(), profile.code(), profile.role(), profile.grade())));
+                profile -> new CandidateSummary(profile.id(), profile.code(), profile.role(), profile.grade(), profile.fullName(), profile.skills())));
     }
 
-    public record CandidateSummary(UUID id, String code, String role, String grade) { }
+    public record CandidateSummary(UUID id, String code, String role, String grade, String fullName, List<String> skills) { }
 
     private CandidateProfile required(UUID id) {return profiles.find(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));}
     private CandidateProfile expected(UUID id,long version) {
@@ -139,7 +139,7 @@ public class CandidateService {
     }
     private CandidateProfile normalized(UUID id,String code,CandidateCommand c,Instant created,Instant changed,String creator,String actor,long version) {
         if(c==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        try {return new CandidateProfile(id,code,c.role(),c.grade(),c.skills(),c.experienceMonths(),c.description(),c.availability(),c.externalKey(),created,changed,creator,actor,version);}
+        try {return new CandidateProfile(id,code,c.role(),c.grade(),c.skills(),c.experienceMonths(),c.description(),c.availability(),c.externalKey(),created,changed,creator,actor,version,c.fullName());}
         catch(IllegalArgumentException e) {throw new FieldValidationException("VALIDATION_ERROR",e.getMessage(),"Invalid value");}
     }
     private CandidateHourlyRate validatedRate(UUID id,CandidateCommand c,String actor,Instant now) {
@@ -148,7 +148,7 @@ public class CandidateService {
     }
     private String fingerprint(CandidateProfile p,CandidateHourlyRate r,String name,String type,byte[] bytes) {
         try {
-            var c=new CandidateCommand(p.role(),p.grade(),p.skills(),p.experienceMonths(),p.description(),p.availability(),p.externalKey(),r.amount(),r.currency());
+            var c=new CandidateCommand(p.role(),p.grade(),p.skills(),p.experienceMonths(),p.description(),p.availability(),p.externalKey(),r.amount(),r.currency(),p.fullName());
             var digest=MessageDigest.getInstance("SHA-256");
             digest.update(json.writeValueAsBytes(c));
             digest.update(json.writeValueAsBytes(List.of(name==null?"":name,type==null?"":type)));
