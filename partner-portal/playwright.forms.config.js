@@ -1,8 +1,8 @@
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './tests',
-  testMatch: ['candidate-forms.spec.js', 'desktop-ui.spec.js'],
-  grep: /candidate form|invalid file|lost create|unknown creation|recovered idempotency|definitive CV|form keeps|profile form/,
+  testMatch: ['candidate-forms.spec.js', 'desktop-ui.spec.js', 'lead-dialog-accessibility.spec.js', 'public-contrast.spec.js', 'staff-layout.spec.js'],
+  grep: /candidate form|invalid file|lost create|unknown creation|recovered idempotency|definitive CV|form keeps|profile form|lead dialog|lead detail|removed trigger|public supporting|staff sections|staff without|workspace retains/,
   workers: 1,
   reporter: 'list',
   outputDir: 'test-results/forms',

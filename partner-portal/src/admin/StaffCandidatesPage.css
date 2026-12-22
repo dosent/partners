@@ -1,4 +1,4 @@
-.staff-main:has(.staff-candidates){width:min(100% - 40px,1200px);justify-content:stretch;align-items:flex-start;margin:0 auto;flex:1}
+
 .staff-candidates{width:100%;min-width:0;color:var(--ui-text)}
 .candidate-header,.candidate-detail-header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:24px}
 .candidate-header h1{font-size:30px;line-height:1.2;overflow-wrap:anywhere;min-width:0;flex:1 1 180px;margin:0}
@@ -37,4 +37,4 @@
 .candidate-cv-form{display:grid;gap:12px;max-width:600px;padding-top:24px;margin-top:24px;border-top:1px solid var(--ui-border)}
 .candidate-cv-form button{justify-self:start}
 .candidate-footer{display:flex;gap:16px;flex-wrap:wrap;margin-top:32px}
-@media(max-width:700px){.staff-main:has(.staff-candidates){width:calc(100% - 24px)}.candidate-header{gap:16px}.candidate-header h1{font-size:26px;flex-basis:100%}.candidate-fields,.candidate-detail-grid{grid-template-columns:minmax(0,1fr)}.candidate-row{align-items:flex-start;flex-direction:column;padding:20px}.candidate-row>button{max-width:100%}.candidate-details{padding:20px}.candidate-locale{max-width:140px}}
+@media(max-width:700px){.candidate-header{gap:16px}.candidate-header h1{font-size:26px;flex-basis:100%}.candidate-fields,.candidate-detail-grid{grid-template-columns:minmax(0,1fr)}.candidate-row{align-items:flex-start;flex-direction:column;padding:20px}.candidate-row>button{max-width:100%}.candidate-details{padding:20px}.candidate-locale{max-width:140px}}

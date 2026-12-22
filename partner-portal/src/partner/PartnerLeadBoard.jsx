@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowCounterClockwise, ArrowRight, CalendarBlank, CaretDown, CaretLeft, CaretRight, ChatCircleText, Clock, MagnifyingGlass, Plus, X } from '@phosphor-icons/react';
 import { createPartnerLead, getPartnerLead, getPartnerLeadAttachmentUrl, getPartnerLeadBoard, sendPartnerLeadMessage } from '../api/partnerLeadsApi';
 import './PartnerLeadBoard.css';
+import { PartnerLeadDialog } from './PartnerLeadDialog';
 import { PartnerPageHeading } from './PartnerPageHeading';
 
 const LANES = [
@@ -70,7 +71,7 @@ function safeLeadCreateError(error, hasAttachment) {
 function BoardCard({ lead, onSelect }) {
   const budget = moneyLabel(lead.budgetAmount ?? lead.budget, lead.budgetCurrency);
   const closedStatus = lead.status === 'LOST' || lead.status === 'REJECTED';
-  return <button className="plb-card" type="button" onClick={() => onSelect(lead)} aria-label={`Открыть лид ${leadName(lead)}`}>
+  return <button className="plb-card" type="button" onClick={event => onSelect(lead, event.currentTarget)} aria-label={`Открыть лид ${leadName(lead)}`}>
     <span className="plb-card-top"><span>{text(lead.number ?? lead.id) ? `Лид ${text(lead.number ?? lead.id)}` : 'Лид'}</span><ArrowRight size={17}/></span>
     <strong className="plb-company">{leadName(lead)}</strong>
     <span className="plb-request">{leadRequest(lead)}</span>
@@ -81,15 +82,18 @@ function BoardCard({ lead, onSelect }) {
   </button>;
 }
 
-function CreateLeadDialog({ onClose, onCreated }) {
+function CreateLeadDialog({ onClose, onCreated, returnFocusRef, fallbackFocusRef }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [attachment, setAttachment] = useState(null);
   const [attachmentError, setAttachmentError] = useState('');
   const attachmentInputRef = useRef(null);
+  const initialFocusRef = useRef(null);
+  const submittingRef = useRef(false);
   async function submit(event) {
     event.preventDefault();
+    if (submittingRef.current) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     const payload = {
@@ -105,20 +109,20 @@ function CreateLeadDialog({ onClose, onCreated }) {
     };
     const fileError = validateAttachment(attachment);
     if (fileError || attachmentError) { setAttachmentError(fileError || attachmentError); return; }
+    submittingRef.current = true;
     setBusy(true); setError(''); setFieldErrors({});
     try { await createPartnerLead(payload, attachment); await onCreated(); }
     catch (requestError) {
       const errors = {};
       for (const item of requestError.fields ?? []) if (item.field && item.message) errors[item.field] = item.message;
       setFieldErrors(errors); setError(safeLeadCreateError(requestError, Boolean(attachment)));
-    } finally { setBusy(false); }
+    } finally { submittingRef.current = false; setBusy(false); }
   }
-  return <div className="plb-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className="plb-dialog" role="dialog" aria-modal="true" aria-labelledby="plb-create-title">
-      <header className="plb-dialog-heading"><div><span className="plb-eyebrow">Новая возможность</span><h2 id="plb-create-title">Добавить лид</h2></div><button type="button" className="plb-icon-button" onClick={onClose} aria-label="Закрыть"><X size={21}/></button></header>
+  return <PartnerLeadDialog labelledBy="plb-create-title" busy={busy} initialFocusRef={initialFocusRef} returnFocusRef={returnFocusRef} fallbackFocusRef={fallbackFocusRef} onClose={onClose}>
+      <header className="plb-dialog-heading"><div><span className="plb-eyebrow">Новая возможность</span><h2 id="plb-create-title">Добавить лид</h2></div><button type="button" className="plb-icon-button" onClick={onClose} disabled={busy} aria-label="Закрыть"><X size={21}/></button></header>
       <p className="plb-dialog-intro">Передайте запрос менеджеру SimbirSoft. Вы сможете следить за его ходом на доске.</p>
       <form className="plb-form" onSubmit={submit}>
-        <label>Компания <span>*</span><input name="companyName" required maxLength="200" autoFocus aria-invalid={Boolean(fieldErrors.companyName)}/>{fieldErrors.companyName&&<small>{fieldErrors.companyName}</small>}</label>
+        <label>Компания <span>*</span><input ref={initialFocusRef} name="companyName" required maxLength="200" aria-invalid={Boolean(fieldErrors.companyName)}/>{fieldErrors.companyName&&<small>{fieldErrors.companyName}</small>}</label>
         <label>Домен или ИНН <span>*</span><input name="domainOrTaxId" required maxLength="200" placeholder="company.ru или ИНН" aria-invalid={Boolean(fieldErrors.domainOrTaxId)}/>{fieldErrors.domainOrTaxId&&<small>{fieldErrors.domainOrTaxId}</small>}</label>
         <label className="plb-form-wide">Кратко опишите запрос <span>*</span><input name="requestSummary" required maxLength="300" placeholder="Например, команда Java-разработчиков" aria-invalid={Boolean(fieldErrors.requestSummary)}/>{fieldErrors.requestSummary&&<small>{fieldErrors.requestSummary}</small>}</label>
         <label>Предварительный бюджет<input name="budgetAmount" type="number" min="0" step="0.01" placeholder="1 200 000"/></label>
@@ -131,29 +135,29 @@ function CreateLeadDialog({ onClose, onCreated }) {
         {error&&<p className="plb-form-error" role="alert">{error}</p>}
         <footer className="plb-dialog-actions"><button type="button" className="plb-secondary" onClick={onClose} disabled={busy}>Отмена</button><button type="submit" className="plb-primary" disabled={busy}>{busy?'Отправляем…':'Отправить лид'}<ArrowRight size={17}/></button></footer>
       </form>
-    </section>
-  </div>;
+  </PartnerLeadDialog>;
 }
 
-function LeadDetails({ leadId, onClose }) {
+function LeadDetails({ leadId, onClose, returnFocusRef, fallbackFocusRef }) {
   const [lead, setLead] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
+  const sendingRef = useRef(false);
   const load = () => { setLoading(true); setError(''); getPartnerLead(leadId).then(setLead).catch(e => setError(errorMessage(e))).finally(() => setLoading(false)); };
   useEffect(() => { load(); }, [leadId]);
   async function send(event) {
-    event.preventDefault(); if (!message.trim()) return;
+    event.preventDefault(); if (sendingRef.current || !message.trim()) return;
+    sendingRef.current = true;
     setSending(true); setSendError('');
     try { await sendPartnerLeadMessage(leadId, message.trim()); setMessage(''); load(); }
     catch (e) { setSendError(errorMessage(e)); }
-    finally { setSending(false); }
+    finally { sendingRef.current = false; setSending(false); }
   }
-  return <div className="plb-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className="plb-dialog plb-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="plb-detail-title">
-      <header className="plb-dialog-heading"><div><span className="plb-eyebrow">Карточка лида</span><h2 id="plb-detail-title">{lead?leadName(lead):'Подробности'}</h2></div><button type="button" className="plb-icon-button" onClick={onClose} aria-label="Закрыть"><X size={21}/></button></header>
+  return <PartnerLeadDialog labelledBy="plb-detail-title" className="plb-detail-dialog" busy={sending} returnFocusRef={returnFocusRef} fallbackFocusRef={fallbackFocusRef} onClose={onClose}>
+      <header className="plb-dialog-heading"><div><span className="plb-eyebrow">Карточка лида</span><h2 id="plb-detail-title">{lead?leadName(lead):'Подробности'}</h2></div><button type="button" className="plb-icon-button" onClick={onClose} disabled={sending} aria-label="Закрыть"><X size={21}/></button></header>
       {loading&&<p className="plb-state" role="status" aria-busy="true">Загружаем данные лида…</p>}
       {error&&<div className="plb-state plb-error" role="alert"><p>{error}</p><button className="plb-secondary" onClick={load}><ArrowCounterClockwise size={17}/>Повторить</button></div>}
       {lead&&!loading&&!error&&<>
@@ -170,8 +174,7 @@ function LeadDetails({ leadId, onClose }) {
           <form className="plb-reply" onSubmit={send}><label htmlFor="plb-reply-text">Сообщение менеджеру</label><textarea id="plb-reply-text" rows="3" value={message} onChange={event=>setMessage(event.target.value)} maxLength="5000" required placeholder="Напишите уточнение или задайте вопрос"/>{sendError&&<p className="plb-form-error" role="alert">{sendError}</p>}<button className="plb-primary" disabled={sending||!message.trim()}>{sending?'Отправляем…':'Отправить сообщение'}<ArrowRight size={17}/></button></form>
         </section>
       </>}
-    </section>
-  </div>;
+  </PartnerLeadDialog>;
 }
 
 export function PartnerLeadBoard({ title = 'Мои лиды' }) {
@@ -187,6 +190,10 @@ export function PartnerLeadBoard({ title = 'Мои лиды' }) {
   const [creating, setCreating] = useState(false);
   const [selectedLead, setSelectedLead] = useState(null);
   const [reload, setReload] = useState(0);
+  const returnFocusRef = useRef(null);
+  const fallbackFocusRef = useRef(null);
+  const openCreate = event => { returnFocusRef.current = event.currentTarget; setCreating(true); };
+  const openLead = (lead, trigger) => { returnFocusRef.current = trigger; setSelectedLead(lead.id ?? lead.leadId); };
   const resetFilters = () => { setQuery(''); setFrom(''); setTo(''); setStatusFilter(''); };
 
   useEffect(() => {
@@ -228,7 +235,7 @@ export function PartnerLeadBoard({ title = 'Мои лиды' }) {
   async function created() { setCreating(false); setStatusFilter(''); setSelectedLane('NEW'); setReload(value=>value+1); }
 
   return <section className="partner-lead-board" aria-label="Доска лидов">
-    <PartnerPageHeading title={title}><button type="button" className="plb-primary" onClick={()=>setCreating(true)}><Plus size={18}/>Добавить лид</button></PartnerPageHeading>
+    <PartnerPageHeading headingRef={fallbackFocusRef} title={title}><button type="button" className="plb-primary" onClick={openCreate}><Plus size={18}/>Добавить лид</button></PartnerPageHeading>
     <div className="plb-toolbar">
       <div className="plb-search"><MagnifyingGlass size={19}/><input type="search" aria-label="Поиск лидов" placeholder="Компания, запрос, домен или ИНН" value={query} onChange={event=>setQuery(event.target.value)}/>{query&&<button aria-label="Очистить поиск" onClick={()=>setQuery('')}><X size={16}/></button>}</div>
       <label className="plb-filter"><span>Обновлён с</span><input aria-label="Обновлён с" type="date" value={from} max={to||undefined} onChange={event=>setFrom(event.target.value)}/></label>
@@ -243,16 +250,16 @@ export function PartnerLeadBoard({ title = 'Мои лиды' }) {
     {!loading&&loaded&&!error&&columns.every(column=>column.total===0)&&<div className="plb-empty"><span className="plb-empty-icon"><CalendarBlank size={25}/></span><h2>{query||from||to||statusFilter?'Лиды не найдены':'Здесь появятся ваши лиды'}</h2><p>{query||from||to||statusFilter?'Попробуйте изменить запрос или фильтры.':'Передайте менеджеру новую возможность — он поможет провести её по этапам.'}</p>{query||from||to||statusFilter?<button className="plb-secondary" onClick={resetFilters}>Сбросить фильтры</button>:null}</div>}
     {(total>0||statusFilter)&&<div className={`plb-board ${loading&&!loaded?'is-loading':''}`}>
       {visibleColumns.map(column=><section className={`plb-lane plb-lane-${column.tone} ${selectedLane===column.id?'is-selected':''}`} key={column.id} aria-label={`${column.title}, ${column.total} лидов`}>
-        <header className="plb-lane-heading"><span className="plb-lane-marker"/><h2>{column.title}</h2><span className="plb-count" aria-label={`${column.total} всего`}>{column.total}</span><button type="button" className="plb-add-inline" aria-label="Добавить лид" onClick={()=>setCreating(true)}><Plus size={17}/></button></header>
-        <div className="plb-lane-cards">{column.items.map((lead,index)=><BoardCard key={lead.id??`${lead.number}-${index}`} lead={lead} onSelect={item=>setSelectedLead(item.id??item.leadId)}/>)}</div>
+        <header className="plb-lane-heading"><span className="plb-lane-marker"/><h2>{column.title}</h2><span className="plb-count" aria-label={`${column.total} всего`}>{column.total}</span><button type="button" className="plb-add-inline" aria-label="Добавить лид" onClick={openCreate}><Plus size={17}/></button></header>
+        <div className="plb-lane-cards">{column.items.map((lead,index)=><BoardCard key={lead.id??`${lead.number}-${index}`} lead={lead} onSelect={openLead}/>)}</div>
         {column.items.length===0&&!loading&&loaded&&<p className="plb-lane-empty">Нет лидов на этом этапе</p>}
         {column.nextCursor&&<button type="button" className="plb-more" onClick={()=>loadMore(column)}>Показать ещё <CaretDown size={16}/></button>}
       </section>)}
     </div>}
     {columns.length>0&&total>0&&<div className="plb-board-caption">Показаны лиды текущего партнёра · статусы обновляет менеджер SimbirSoft</div>}
     <div className="plb-mobile-controls" aria-label="Переключение этапов"><button aria-label="Предыдущий этап" onClick={()=>{const i=visibleColumns.findIndex(c=>c.id===selectedLane);setSelectedLane(visibleColumns[Math.max(i-1,0)]?.id??'NEW');}} disabled={visibleColumns.findIndex(c=>c.id===selectedLane)<=0}><CaretLeft size={19}/></button><span>{visibleColumns.findIndex(c=>c.id===selectedLane)+1} / {visibleColumns.length}</span><button aria-label="Следующий этап" onClick={()=>{const i=visibleColumns.findIndex(c=>c.id===selectedLane);setSelectedLane(visibleColumns[Math.min(i+1,visibleColumns.length-1)]?.id??'NEW');}} disabled={visibleColumns.findIndex(c=>c.id===selectedLane)>=visibleColumns.length-1}><CaretRight size={19}/></button></div>
-    <button className="plb-mobile-add" onClick={()=>setCreating(true)}><Plus size={18}/>Добавить лид</button>
-    {creating&&<CreateLeadDialog onClose={()=>setCreating(false)} onCreated={created}/>}
-    {selectedLead&&<LeadDetails leadId={selectedLead} onClose={()=>setSelectedLead(null)}/>}
+    <button className="plb-mobile-add" onClick={openCreate}><Plus size={18}/>Добавить лид</button>
+    {creating&&<CreateLeadDialog returnFocusRef={returnFocusRef} fallbackFocusRef={fallbackFocusRef} onClose={()=>setCreating(false)} onCreated={created}/>}
+    {selectedLead&&<LeadDetails returnFocusRef={returnFocusRef} fallbackFocusRef={fallbackFocusRef} leadId={selectedLead} onClose={()=>setSelectedLead(null)}/>}
   </section>;
 }

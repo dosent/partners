@@ -176,16 +176,16 @@ export function StaffCandidatesPage({ session, onBack, onLogout }) {
   const label = state => state === 'AVAILABLE' ? text.available : text.unavailable;
   function rate(value) { return `${value.amount} ${value.currency} ${text.perHour}`; }
 
-  if (contentLoading) return <StaffFrame><div className="staff-candidates" role="status" aria-busy="true"/></StaffFrame>;
-  if (contentFailed || !text) return <StaffFrame><section className="staff-card staff-state-card">
+  if (contentLoading) return <StaffFrame workspace><div className="staff-candidates" role="status" aria-busy="true"/></StaffFrame>;
+  if (contentFailed || !text) return <StaffFrame workspace><section className="staff-card staff-state-card">
     <p role="alert">{content?.strings?.['portal.profile.errors.localeUnavailable'] || 'Для выбранного языка нет опубликованного содержимого.'}</p>
     <label className="candidate-locale">{content?.strings?.['portal.profile.locale.label'] || 'RU / KZ / EN'}<select value={locale} onChange={event => setLocale(event.target.value)}><option value="RU">RU</option><option value="KZ">KZ</option><option value="EN">EN</option></select></label>
     <div className="candidate-actions"><button className="secondary" onClick={() => setContentAttempt(value => value + 1)}>{content?.strings?.['registration.actions.retry'] || 'Повторить'}</button>
       <button className="secondary" onClick={onBack}>Вернуться в кабинет</button></div>
   </section></StaffFrame>;
-  if (!canManage) return <StaffFrame><section className="staff-card staff-state-card"><h1>{text.forbidden}</h1><button className="secondary" onClick={onBack}>{text.home}</button></section></StaffFrame>;
+  if (!canManage) return <StaffFrame workspace><section className="staff-card staff-state-card"><h1>{text.forbidden}</h1><button className="secondary" onClick={onBack}>{text.home}</button></section></StaffFrame>;
 
-  return <StaffFrame><section className="staff-candidates">
+  return <StaffFrame workspace><section className="staff-candidates">
     <header className="candidate-header"><h1>{view === 'create' ? text.create : view === 'edit' ? text.edit : text.title}</h1>
       <div className="candidate-actions">
         {view === 'list' && <button className="primary" onClick={newCandidate} disabled={busy}><Plus size={18}/>{text.create}</button>}

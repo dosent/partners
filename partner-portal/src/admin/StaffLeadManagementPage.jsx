@@ -80,13 +80,13 @@ export function StaffLeadManagementPage({ session, onBack, onLogout }) {
     finally { setBusy(false); }
   }
 
-  if (!canManage) return <StaffFrame><section className="staff-card staff-state-card">
+  if (!canManage) return <StaffFrame workspace><section className="staff-card staff-state-card">
     <span className="staff-icon"><X size={27}/></span><h1>Недостаточно прав</h1>
     <p className="staff-intro">Для обработки лидов требуется разрешение «Управление лидами».</p>
     <button className="staff-secondary" onClick={onBack}><ArrowLeft size={18}/>В кабинет</button>
   </section></StaffFrame>;
 
-  return <StaffFrame><div className="staff-moderation staff-leads">
+  return <StaffFrame workspace><div className="staff-moderation staff-leads">
     <div className="staff-admin-top"><div><p className="staff-eyebrow">Рабочая очередь</p><h1>Обработка лидов</h1></div>
       <button className="staff-secondary" onClick={onLogout}>Выйти</button></div>
     {error && <p className="staff-error" role="alert">{error}</p>}

@@ -1,0 +1,1001 @@
+{
+  "date": "2026-12-22",
+  "baseRevision": "8b9567f",
+  "local": [
+    {
+      "mode": "campaign",
+      "width": 390,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Есть контакт",
+      "overflow": false,
+      "scrollWidth": 390,
+      "small": [
+        {
+          "text": "SimbirSoft, главная",
+          "width": 120.890625,
+          "height": 20.953125
+        },
+        {
+          "text": "Вход для сотрудников",
+          "width": 151.09375,
+          "height": 21.4375
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "campaign",
+      "width": 1024,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Есть контакт",
+      "overflow": false,
+      "scrollWidth": 1024,
+      "small": [
+        {
+          "text": "Вход для сотрудников",
+          "width": 162.71875,
+          "height": 23.09375
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "campaign",
+      "width": 1280,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Есть контакт",
+      "overflow": false,
+      "scrollWidth": 1280,
+      "small": [
+        {
+          "text": "Вход для сотрудников",
+          "width": 162.71875,
+          "height": 23.09375
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "campaign",
+      "width": 1440,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Есть контакт",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "small": [
+        {
+          "text": "Вход для сотрудников",
+          "width": 162.71875,
+          "height": 23.09375
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "campaign",
+      "width": 1920,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Есть контакт",
+      "overflow": false,
+      "scrollWidth": 1920,
+      "small": [
+        {
+          "text": "Вход для сотрудников",
+          "width": 162.71875,
+          "height": 23.09375
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "public",
+      "width": 390,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Создавайте новые возможности вместе",
+      "overflow": false,
+      "scrollWidth": 390,
+      "small": [
+        {
+          "text": "Партнёрский портал SimbirSoft",
+          "width": 253.734375,
+          "height": 21.65625
+        },
+        {
+          "text": "Вход для сотрудников",
+          "width": 139.46875,
+          "height": 15
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "public",
+      "width": 1024,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Создавайте новые возможности вместе",
+      "overflow": false,
+      "scrollWidth": 1024,
+      "small": [
+        {
+          "text": "Для сотрудников",
+          "width": 125.484375,
+          "height": 18
+        },
+        {
+          "text": "Вход для сотрудников",
+          "width": 139.46875,
+          "height": 15
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "public",
+      "width": 1280,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Создавайте новые возможности вместе",
+      "overflow": false,
+      "scrollWidth": 1280,
+      "small": [
+        {
+          "text": "Для сотрудников",
+          "width": 125.484375,
+          "height": 18
+        },
+        {
+          "text": "Вход для сотрудников",
+          "width": 139.46875,
+          "height": 15
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "public",
+      "width": 1440,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Создавайте новые возможности вместе",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "small": [
+        {
+          "text": "Для сотрудников",
+          "width": 125.484375,
+          "height": 18
+        },
+        {
+          "text": "Вход для сотрудников",
+          "width": 139.46875,
+          "height": 15
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "public",
+      "width": 1920,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Создавайте новые возможности вместе",
+      "overflow": false,
+      "scrollWidth": 1920,
+      "small": [
+        {
+          "text": "Для сотрудников",
+          "width": 125.484375,
+          "height": 18
+        },
+        {
+          "text": "Вход для сотрудников",
+          "width": 139.46875,
+          "height": 15
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "public-contrast",
+      "contrast": [
+        {
+          "text": "Каждая заявка проходит ручную проверку.",
+          "color": "rgb(123, 135, 157)",
+          "background": "rgba(0, 0, 0, 0)",
+          "size": "12px"
+        },
+        {
+          "text": "Передана на проверку",
+          "color": "rgb(138, 150, 170)",
+          "background": "rgba(0, 0, 0, 0)",
+          "size": "12px"
+        },
+        {
+          "text": "Авторизация помогает связать заявку с вашей учётной записью.",
+          "color": "rgb(117, 129, 152)",
+          "background": "rgba(0, 0, 0, 0)",
+          "size": "13px"
+        },
+        {
+          "text": "Укажите контактные данные и выберите тип заявителя.",
+          "color": "rgb(117, 129, 152)",
+          "background": "rgba(0, 0, 0, 0)",
+          "size": "13px"
+        },
+        {
+          "text": "Сотрудник SimbirSoft проверит заявку вручную.",
+          "color": "rgb(117, 129, 152)",
+          "background": "rgba(0, 0, 0, 0)",
+          "size": "13px"
+        },
+        {
+          "text": "© SimbirSoftВход для сотрудников",
+          "color": "rgb(139, 150, 168)",
+          "background": "rgba(0, 0, 0, 0)",
+          "size": "12px"
+        }
+      ]
+    },
+    {
+      "mode": "partner",
+      "width": 390,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Мои лиды",
+      "overflow": false,
+      "scrollWidth": 390,
+      "small": [
+        {
+          "text": "Поиск лидов",
+          "width": 294.609375,
+          "height": 21
+        },
+        {
+          "text": "Обновлён с",
+          "width": 116,
+          "height": 18
+        },
+        {
+          "text": "Обновлён по",
+          "width": 116,
+          "height": 18
+        },
+        {
+          "text": "Фильтр по этапу",
+          "width": 82.453125,
+          "height": 18
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "partner",
+      "width": 1024,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Мои лиды",
+      "overflow": false,
+      "scrollWidth": 1024,
+      "small": [
+        {
+          "text": "Поиск лидов",
+          "width": 235.0625,
+          "height": 21
+        },
+        {
+          "text": "Обновлён с",
+          "width": 132,
+          "height": 18
+        },
+        {
+          "text": "Обновлён по",
+          "width": 132,
+          "height": 18
+        },
+        {
+          "text": "Фильтр по этапу",
+          "width": 195,
+          "height": 18
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "partner",
+      "width": 1280,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Мои лиды",
+      "overflow": false,
+      "scrollWidth": 1280,
+      "small": [
+        {
+          "text": "Поиск лидов",
+          "width": 212.25,
+          "height": 21
+        },
+        {
+          "text": "Обновлён с",
+          "width": 132,
+          "height": 18
+        },
+        {
+          "text": "Обновлён по",
+          "width": 132,
+          "height": 18
+        },
+        {
+          "text": "Фильтр по этапу",
+          "width": 195,
+          "height": 18
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "partner",
+      "width": 1440,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Мои лиды",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "small": [
+        {
+          "text": "Поиск лидов",
+          "width": 305.859375,
+          "height": 21
+        },
+        {
+          "text": "Обновлён с",
+          "width": 132,
+          "height": 18
+        },
+        {
+          "text": "Обновлён по",
+          "width": 132,
+          "height": 18
+        },
+        {
+          "text": "Фильтр по этапу",
+          "width": 195,
+          "height": 18
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "partner",
+      "width": 1920,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Мои лиды",
+      "overflow": false,
+      "scrollWidth": 1920,
+      "small": [
+        {
+          "text": "Поиск лидов",
+          "width": 384.28125,
+          "height": 21
+        },
+        {
+          "text": "Обновлён с",
+          "width": 132,
+          "height": 18
+        },
+        {
+          "text": "Обновлён по",
+          "width": 132,
+          "height": 18
+        },
+        {
+          "text": "Фильтр по этапу",
+          "width": 195,
+          "height": 18
+        }
+      ],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "partner-dialog",
+      "initialFocusInside": true,
+      "closesOnEscape": false,
+      "escapedFocus": true
+    },
+    {
+      "mode": "staff",
+      "width": 390,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Вход в портал",
+      "overflow": false,
+      "scrollWidth": 390,
+      "small": [],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "staff",
+      "width": 1024,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Вход в портал",
+      "overflow": false,
+      "scrollWidth": 1024,
+      "small": [],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "staff",
+      "width": 1280,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Вход в портал",
+      "overflow": false,
+      "scrollWidth": 1280,
+      "small": [],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "staff",
+      "width": 1440,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Вход в портал",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "small": [],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    },
+    {
+      "mode": "staff",
+      "width": 1920,
+      "title": "Партнёрский портал — SimbirSoft",
+      "heading": "Вход в портал",
+      "overflow": false,
+      "scrollWidth": 1920,
+      "small": [],
+      "unnamed": [],
+      "imagesWithoutAlt": 0,
+      "mainCount": 1,
+      "font": "Mont, Arial, sans-serif",
+      "errors": []
+    }
+  ],
+  "staging": [
+    {
+      "path": "/",
+      "width": 390,
+      "status": 200,
+      "heading": "Создавайте новые возможности вместе",
+      "title": "Партнёрский портал — SimbirSoft",
+      "overflow": false,
+      "images": [
+        {
+          "alt": "SimbirSoft",
+          "loaded": true
+        }
+      ],
+      "focus": "BODY",
+      "colors": [
+        {
+          "text": "Партнёрская программа SimbirSoft",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Передайте информацию о потенциальном клиенте и отслеживайте заявку в личном кабинете после одобрения.",
+          "color": "rgb(99, 113, 138)",
+          "size": "15px"
+        },
+        {
+          "text": "Каждая заявка проходит ручную проверку.",
+          "color": "rgb(123, 135, 157)",
+          "size": "12px"
+        },
+        {
+          "text": "Как начать",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Авторизация помогает связать заявку с вашей учётной записью.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Укажите контактные данные и выберите тип заявителя.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Сотрудник SimbirSoft проверит заявку вручную.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Партнёрский портал",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Для подачи заявки потребуется войти через Яндекс ID.",
+          "color": "rgb(113, 128, 153)",
+          "size": "13px"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "path": "/",
+      "width": 1024,
+      "status": 200,
+      "heading": "Создавайте новые возможности вместе",
+      "title": "Партнёрский портал — SimbirSoft",
+      "overflow": false,
+      "images": [
+        {
+          "alt": "SimbirSoft",
+          "loaded": true
+        }
+      ],
+      "focus": "BODY",
+      "colors": [
+        {
+          "text": "Партнёрская программа SimbirSoft",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Передайте информацию о потенциальном клиенте и отслеживайте заявку в личном кабинете после одобрения.",
+          "color": "rgb(99, 113, 138)",
+          "size": "17px"
+        },
+        {
+          "text": "Каждая заявка проходит ручную проверку.",
+          "color": "rgb(123, 135, 157)",
+          "size": "12px"
+        },
+        {
+          "text": "Как начать",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Авторизация помогает связать заявку с вашей учётной записью.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Укажите контактные данные и выберите тип заявителя.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Сотрудник SimbirSoft проверит заявку вручную.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Партнёрский портал",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Для подачи заявки потребуется войти через Яндекс ID.",
+          "color": "rgb(113, 128, 153)",
+          "size": "13px"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "path": "/",
+      "width": 1280,
+      "status": 200,
+      "heading": "Создавайте новые возможности вместе",
+      "title": "Партнёрский портал — SimbirSoft",
+      "overflow": false,
+      "images": [
+        {
+          "alt": "SimbirSoft",
+          "loaded": true
+        }
+      ],
+      "focus": "BODY",
+      "colors": [
+        {
+          "text": "Партнёрская программа SimbirSoft",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Передайте информацию о потенциальном клиенте и отслеживайте заявку в личном кабинете после одобрения.",
+          "color": "rgb(99, 113, 138)",
+          "size": "17px"
+        },
+        {
+          "text": "Каждая заявка проходит ручную проверку.",
+          "color": "rgb(123, 135, 157)",
+          "size": "12px"
+        },
+        {
+          "text": "Как начать",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Авторизация помогает связать заявку с вашей учётной записью.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Укажите контактные данные и выберите тип заявителя.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Сотрудник SimbirSoft проверит заявку вручную.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Партнёрский портал",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Для подачи заявки потребуется войти через Яндекс ID.",
+          "color": "rgb(113, 128, 153)",
+          "size": "13px"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "path": "/",
+      "width": 1440,
+      "status": 200,
+      "heading": "Создавайте новые возможности вместе",
+      "title": "Партнёрский портал — SimbirSoft",
+      "overflow": false,
+      "images": [
+        {
+          "alt": "SimbirSoft",
+          "loaded": true
+        }
+      ],
+      "focus": "BODY",
+      "colors": [
+        {
+          "text": "Партнёрская программа SimbirSoft",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Передайте информацию о потенциальном клиенте и отслеживайте заявку в личном кабинете после одобрения.",
+          "color": "rgb(99, 113, 138)",
+          "size": "17px"
+        },
+        {
+          "text": "Каждая заявка проходит ручную проверку.",
+          "color": "rgb(123, 135, 157)",
+          "size": "12px"
+        },
+        {
+          "text": "Как начать",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Авторизация помогает связать заявку с вашей учётной записью.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Укажите контактные данные и выберите тип заявителя.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Сотрудник SimbirSoft проверит заявку вручную.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Партнёрский портал",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Для подачи заявки потребуется войти через Яндекс ID.",
+          "color": "rgb(113, 128, 153)",
+          "size": "13px"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "path": "/",
+      "width": 1920,
+      "status": 200,
+      "heading": "Создавайте новые возможности вместе",
+      "title": "Партнёрский портал — SimbirSoft",
+      "overflow": false,
+      "images": [
+        {
+          "alt": "SimbirSoft",
+          "loaded": true
+        }
+      ],
+      "focus": "BODY",
+      "colors": [
+        {
+          "text": "Партнёрская программа SimbirSoft",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Передайте информацию о потенциальном клиенте и отслеживайте заявку в личном кабинете после одобрения.",
+          "color": "rgb(99, 113, 138)",
+          "size": "17px"
+        },
+        {
+          "text": "Каждая заявка проходит ручную проверку.",
+          "color": "rgb(123, 135, 157)",
+          "size": "12px"
+        },
+        {
+          "text": "Как начать",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Авторизация помогает связать заявку с вашей учётной записью.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Укажите контактные данные и выберите тип заявителя.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Сотрудник SimbirSoft проверит заявку вручную.",
+          "color": "rgb(117, 129, 152)",
+          "size": "13px"
+        },
+        {
+          "text": "Партнёрский портал",
+          "color": "rgb(82, 97, 124)",
+          "size": "13px"
+        },
+        {
+          "text": "Для подачи заявки потребуется войти через Яндекс ID.",
+          "color": "rgb(113, 128, 153)",
+          "size": "13px"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "path": "/",
+      "keyboardFirstFocus": {
+        "tag": "A",
+        "text": "Партнёрский портал SimbirSoft",
+        "outline": "rgb(136, 184, 255) solid 3px"
+      }
+    },
+    {
+      "path": "/staff/login",
+      "width": 390,
+      "status": 200,
+      "heading": "Вход в портал",
+      "title": "Партнёрский портал — SimbirSoft",
+      "overflow": false,
+      "images": [
+        {
+          "alt": "SimbirSoft",
+          "loaded": true
+        }
+      ],
+      "focus": "INPUT",
+      "colors": [
+        {
+          "text": "Для сотрудников SimbirSoft",
+          "color": "rgb(113, 128, 154)",
+          "size": "13px"
+        },
+        {
+          "text": "Используйте корпоративную учётную запись.",
+          "color": "rgb(105, 119, 145)",
+          "size": "14px"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "path": "/staff/login",
+      "width": 1024,
+      "status": 200,
+      "heading": "Вход в портал",
+      "title": "Партнёрский портал — SimbirSoft",
+      "overflow": false,
+      "images": [
+        {
+          "alt": "SimbirSoft",
+          "loaded": true
+        }
+      ],
+      "focus": "INPUT",
+      "colors": [
+        {
+          "text": "Для сотрудников SimbirSoft",
+          "color": "rgb(113, 128, 154)",
+          "size": "13px"
+        },
+        {
+          "text": "Используйте корпоративную учётную запись.",
+          "color": "rgb(105, 119, 145)",
+          "size": "14px"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "path": "/staff/login",
+      "width": 1280,
+      "status": 200,
+      "heading": "Вход в портал",
+      "title": "Партнёрский портал — SimbirSoft",
+      "overflow": false,
+      "images": [
+        {
+          "alt": "SimbirSoft",
+          "loaded": true
+        }
+      ],
+      "focus": "INPUT",
+      "colors": [
+        {
+          "text": "Для сотрудников SimbirSoft",
+          "color": "rgb(113, 128, 154)",
+          "size": "13px"
+        },
+        {
+          "text": "Используйте корпоративную учётную запись.",
+          "color": "rgb(105, 119, 145)",
+          "size": "14px"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "path": "/staff/login",
+      "width": 1440,
+      "status": 200,
+      "heading": "Вход в портал",
+      "title": "Партнёрский портал — SimbirSoft",
+      "overflow": false,
+      "images": [
+        {
+          "alt": "SimbirSoft",
+          "loaded": true
+        }
+      ],
+      "focus": "INPUT",
+      "colors": [
+        {
+          "text": "Для сотрудников SimbirSoft",
+          "color": "rgb(113, 128, 154)",
+          "size": "13px"
+        },
+        {
+          "text": "Используйте корпоративную учётную запись.",
+          "color": "rgb(105, 119, 145)",
+          "size": "14px"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "path": "/staff/login",
+      "width": 1920,
+      "status": 200,
+      "heading": "Вход в портал",
+      "title": "Партнёрский портал — SimbirSoft",
+      "overflow": false,
+      "images": [
+        {
+          "alt": "SimbirSoft",
+          "loaded": true
+        }
+      ],
+      "focus": "INPUT",
+      "colors": [
+        {
+          "text": "Для сотрудников SimbirSoft",
+          "color": "rgb(113, 128, 154)",
+          "size": "13px"
+        },
+        {
+          "text": "Используйте корпоративную учётную запись.",
+          "color": "rgb(105, 119, 145)",
+          "size": "14px"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "path": "/staff/login",
+      "keyboardFirstFocus": {
+        "tag": "INPUT",
+        "text": "",
+        "outline": "rgba(150, 186, 255, 0.333) solid 3px"
+      }
+    }
+  ]
+}

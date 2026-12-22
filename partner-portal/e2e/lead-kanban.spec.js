@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, completePartnerOAuth, ensurePublishedTestContent, loginAsStaff } from './support/fixtures.js';
 import { syntheticCandidateCv, syntheticCandidateData, syntheticPartnerData, uniqueFixtureId } from './support/test-data.js';
 import { E2E_BASE_URL } from './support/base-url.js';
+import { expectModalFocus } from '../tests/support/modal-focus.js';
 import { expectDesktopLayout } from './support/desktop-layout.js';
 
 const api = {
@@ -454,6 +455,13 @@ test('approved partner creates and manages leads on the Kanban board safely', as
     await partnerPage.getByRole('button', { name: 'Добавить лид' }).first().click();
     const createDialog = partnerPage.getByRole('dialog', { name: 'Добавить лид' });
     await expect(createDialog).toBeVisible();
+    await expect(createDialog.locator('[name=companyName]')).toBeFocused();
+    await expectModalFocus(partnerPage, createDialog);
+    await partnerPage.keyboard.press('Escape');
+    await expect(createDialog).toHaveCount(0);
+    const createTrigger = partnerPage.getByRole('button', { name: 'Добавить лид' }).first();
+    await expect(createTrigger).toBeFocused();
+    await createTrigger.click();
     await createDialog.locator('[name="companyName"]').fill(primaryLead.companyName);
     await createDialog.locator('[name="domainOrTaxId"]').fill(primaryLead.domainOrTaxId);
     await createDialog.locator('[name="requestSummary"]').fill(primaryLead.requestSummary);
@@ -468,7 +476,26 @@ test('approved partner creates and manages leads on the Kanban board safely', as
     for (const field of fieldGeometry) {
       expect(field.height, JSON.stringify(fieldGeometry)).toBeCloseTo(fieldGeometry[0].height, 0);
     }
+    let releaseCreate;
+    let createPosts = 0;
+    const createGate = new Promise(resolve => { releaseCreate = resolve; });
+    await partnerPage.route('**/api/v1/partner/leads', async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      createPosts++;
+      const response = await route.fetch(); // Real backend and DB; delay delivery only.
+      await createGate;
+      await route.fulfill({ response });
+    });
     await createDialog.getByRole('button', { name: 'Отправить лид' }).click();
+    await expect.poll(() => createPosts).toBe(1);
+    await partnerPage.keyboard.press('Escape');
+    await partnerPage.mouse.click(1, 1);
+    await expect(createDialog).toBeVisible();
+    await expect(createDialog.getByRole('button', { name: 'Закрыть' })).toBeDisabled();
+    await createDialog.locator('form').evaluate(el => el.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(createPosts).toBe(1);
+    releaseCreate();
+
     await expect(partnerPage.getByRole('heading', { name: 'Новый' })).toBeVisible();
     await expect(partnerPage.getByText(primaryLead.companyName)).toBeVisible();
 
@@ -577,6 +604,7 @@ test('approved partner creates and manages leads on the Kanban board safely', as
     const detailButton = newLaneRegion.getByRole('button', { name: `Открыть лид ${primaryLead.companyName}` });
     await detailButton.click();
     await expect(partnerPage.getByRole('dialog', { name: primaryLead.companyName })).toBeVisible();
+    expect(await partnerPage.getByRole('dialog').evaluate(el => el.contains(document.activeElement))).toBeTruthy();
     const message = `Ответ партнёра ${partner.id.slice(-8)}`;
     await partnerPage.getByLabel('Сообщение менеджеру').fill(message);
     const messageResponsePromise = partnerPage.waitForResponse(response =>

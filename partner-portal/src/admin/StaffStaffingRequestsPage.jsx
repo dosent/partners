@@ -94,13 +94,13 @@ export function StaffStaffingRequestsPage({ session, onBack, onLogout }) {
     } finally { setSavingId(null); }
   }
 
-  if (!canManage) return <StaffFrame><section className="staff-card staff-state-card">
+  if (!canManage) return <StaffFrame workspace><section className="staff-card staff-state-card">
     <span className="staff-icon"><X size={27}/></span><h1>Недостаточно прав</h1>
     <p className="staff-intro">Для назначения ответственных требуется разрешение «Управление заявками на специалистов».</p>
     <button className="staff-secondary" onClick={onBack}><ArrowLeft size={18}/>В кабинет</button>
   </section></StaffFrame>;
 
-  return <StaffFrame><div className="staff-staffing">
+  return <StaffFrame workspace><div className="staff-staffing">
     <div className="staff-admin-top"><div><p className="staff-eyebrow">Рабочая очередь</p>
       <h1>Заявки на специалистов</h1></div><button className="staff-secondary" onClick={onLogout}>Выйти</button></div>
     {error && <p className="staff-error" role="alert">{error}</p>}
