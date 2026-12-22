@@ -10,7 +10,7 @@ class CandidateProfileTest {
     private CandidateProfile profile(int months, CandidateAvailability availability, List<String> skills, String key) {
         var now=Instant.parse("2026-10-30T10:00:00Z");
         return new CandidateProfile(UUID.randomUUID(), "C-001", " Java ", null, skills, months,
-                "Backend experience", availability, key, now, now, "resource", "resource", 0);
+                "Backend experience", availability, key, now, now, "resource", "resource", 0, null);
     }
     @Test void normalizesSkillsAndExternalKeyWithZeroExperience() {
         var p=profile(0,CandidateAvailability.AVAILABLE,List.of(" Java ","java","", "Spring")," JIRA-001 ");

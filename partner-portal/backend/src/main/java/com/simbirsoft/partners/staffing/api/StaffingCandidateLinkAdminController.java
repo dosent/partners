@@ -62,6 +62,15 @@ public class StaffingCandidateLinkAdminController {
                 command.cvId(), command.expectedVersion()));
     }
 
+    @PostMapping("/complete")
+    @Operation(summary = "Завершить подбор по заявке")
+    @ApiResponse(responseCode = "409", description = "Подбор не готов, уже завершён или версия заявки устарела")
+    public CandidateLinksResponse complete(@AuthenticationPrincipal StaffPrincipal actor,
+            @Parameter(description = "ID заявки") @PathVariable UUID requestId,
+            @Valid @RequestBody CompleteSelectionRequest command) {
+        return CandidateLinksResponse.from(service.complete(actor, requestId, command.expectedVersion()));
+    }
+
     @DeleteMapping("/{linkId}")
     @Operation(summary = "Убрать кандидата из заявки")
     @ApiResponse(responseCode = "409", description = "Заявка изменена другим запросом")
@@ -76,11 +85,16 @@ public class StaffingCandidateLinkAdminController {
     @Operation(summary = "Скачать прикреплённую версию CV")
     public ResponseEntity<byte[]> download(@AuthenticationPrincipal StaffPrincipal actor,
             @Parameter(description = "ID заявки") @PathVariable UUID requestId,
-            @Parameter(description = "ID привязки") @PathVariable UUID linkId) {
+            @Parameter(description = "ID привязки") @PathVariable UUID linkId,
+            @Parameter(description = "Открыть PDF в браузере") @RequestParam(defaultValue = "false") boolean preview) {
         var file = service.download(actor, requestId, linkId);
-        var attachment = ContentDisposition.attachment().filename(file.fileName(), StandardCharsets.UTF_8).build();
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.contentType()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, attachment.toString())
+        var type = MediaType.parseMediaType(file.contentType());
+        var disposition = (preview && MediaType.APPLICATION_PDF.equals(type)
+                ? ContentDisposition.inline() : ContentDisposition.attachment())
+                .filename(file.fileName(), StandardCharsets.UTF_8).build();
+        return ResponseEntity.ok().contentType(type)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .header("X-Content-Type-Options", "nosniff")
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(file.bytes());
     }
@@ -89,16 +103,19 @@ public class StaffingCandidateLinkAdminController {
     public record CandidateLinkRequest(@NotNull UUID candidateId, @NotNull UUID cvId,
             @NotNull @Min(0) Long expectedVersion) { }
 
+    @Schema(description = "Ожидаемая версия перед завершением подбора")
+    public record CompleteSelectionRequest(@NotNull @Min(0) Long expectedVersion) { }
+
     @Schema(description = "Внутренний список кандидатов с актуальной версией заявки")
-    public record CandidateLinksResponse(long version, List<CandidateLinkResponse> items) {
+    public record CandidateLinksResponse(long version, String status, List<CandidateLinkResponse> items) {
         static CandidateLinksResponse from(StaffingCandidateLinkService.Result result) {
-            return new CandidateLinksResponse(result.version(), result.items().stream()
+            return new CandidateLinksResponse(result.version(), result.status().name(), result.items().stream()
                     .map(item -> new CandidateLinkResponse(item.id(), item.candidateId(), item.code(), item.role(),
-                            item.grade(), item.cvId(), item.cvFileName())).toList());
+                            item.grade(), item.cvId(), item.cvFileName(), item.fullName(), item.skills())).toList());
         }
     }
 
     @Schema(description = "Кандидат и прикреплённая версия CV")
     public record CandidateLinkResponse(UUID id, UUID candidateId, String code, String role, String grade,
-            UUID cvId, String cvFileName) { }
+            UUID cvId, String cvFileName, String fullName, List<String> skills) { }
 }

@@ -66,8 +66,19 @@ export async function removeStaffingRequestCandidate(id, linkId, expectedVersion
   }));
 }
 
+export async function completeStaffingSelection(id, expectedVersion) {
+  const headers = await csrfHeaders();
+  return decode(await fetch(`${requestCandidatesUrl(id)}/complete`, {
+    method: 'POST', credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ expectedVersion }),
+  }));
+}
+
+export const staffingCandidateCvUrl = (id, linkId) => `${candidateLinkUrl(id, linkId)}/cv`;
+
 export async function downloadStaffingRequestCandidateCv(id, linkId) {
-  const response = await fetch(`${candidateLinkUrl(id, linkId)}/cv`, { credentials: 'include' });
+  const response = await fetch(staffingCandidateCvUrl(id, linkId), { credentials: 'include' });
   if (!response.ok) await decode(response);
   return response.blob();
 }

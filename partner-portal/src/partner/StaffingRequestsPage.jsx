@@ -12,8 +12,13 @@ const initial = () => ({ leadId: '', title: '', headcount: '1', grade: '', requi
   screeningRequired: false, cvRequired: true });
 const splitSkills = value => value.split(/[,\n]/).map(skill => skill.trim()).filter(Boolean);
 const dateLabel = (value, locale) => value ? new Intl.DateTimeFormat(({ RU: 'ru-RU', KZ: 'kk-KZ', EN: 'en-US' })[locale] ?? 'ru-RU', { dateStyle: 'medium' }).format(new Date(value)) : null;
+const selectionCompletedLabel = 'Подбор завершён';
+
 export function StaffingRequestsPage({ text = key => key, locale = 'RU' }) {
   const t = key => text(`staffing.${key}`);
+  const statusLabel = status => status === 'SELECTION_COMPLETED'
+    ? t('status.SELECTION_COMPLETED') || selectionCompletedLabel
+    : t(`status.${status}`);
   const [items, setItems] = useState([]);
   const [leads, setLeads] = useState([]);
   const [form, setForm] = useState(initial);
@@ -106,7 +111,7 @@ export function StaffingRequestsPage({ text = key => key, locale = 'RU' }) {
 
   if (view === 'success' && receipt) return <section className="staffing-page">
     <div className="staffing-receipt"><span className="staffing-receipt-mark" aria-hidden="true">✓</span><p className="staffing-eyebrow">{t('success.eyebrow')}</p>
-      <h1>{receipt.number}</h1><p>{t('success.status')}: {t(`status.${receipt.status}`)}</p>
+      <h1>{receipt.number}</h1><p>{t('success.status')}: {statusLabel(receipt.status)}</p>
       {failedFiles.length > 0 && <div className="staffing-error" role="alert"><p>{t('success.uploadFailed')}</p><ul>{failedFiles.map(item => <li key={item.kind}>{item.file.name}: {item.message}</li>)}</ul><button className="staffing-inline" disabled={saving} onClick={retryFailedFiles}>{t('success.retryUpload')}</button></div>}
       <div className="staffing-actions"><button className="staffing-secondary" onClick={() => setView('list')}>{t('success.list')}</button><button className="staffing-primary" onClick={beginCreate}><Plus size={18}/>{t('success.new')}</button></div>
     </div></section>;
@@ -153,7 +158,7 @@ export function StaffingRequestsPage({ text = key => key, locale = 'RU' }) {
   return <section className="staffing-page">
     <PartnerPageHeading title={t('list.title')} description={t('list.description')}><button className="staffing-primary" onClick={beginCreate}><Plus size={18}/>{t('list.create')}</button></PartnerPageHeading>
     {error && <p className="staffing-error" role="alert">{error}<button className="staffing-inline" onClick={reload}>{t('errors.retry')}</button></p>}
-    {loading ? <div className="staffing-empty" role="status">{t('list.loading')}</div> : items.length ? <div className="staffing-list">{items.map(item => <article className="staffing-card" key={item.id}><div className="staffing-card-top"><span>{item.number}</span><span className="staffing-status">{t(`status.${item.status}`)}</span></div><h3>{item.role?.title}</h3><p>{item.role?.grade} · {item.role?.headcount} · {item.work?.hoursPerWeek}</p><div className="staffing-card-bottom"><span>{item.role?.requiredSkills?.join(' · ')}</span><time>{t('list.submitted')}: {dateLabel(item.createdAt, locale)} · {item.work?.location}</time></div><button className="staffing-inline" onClick={async()=>{setAttachmentErrors(current=>({...current,[item.id]:false}));try{const result=await getPartnerStaffingRequest(item.id);setAttachments(current=>({...current,[item.id]:result.attachments??[]}));}catch{setAttachmentErrors(current=>({...current,[item.id]:true}));}}}>{t('list.files')}</button>{attachmentErrors[item.id]&&<p className="staffing-error" role="alert">{t('errors.unavailable')}</p>}{(attachments[item.id]??[]).map(file=><a className="staffing-file-link" key={file.id} href={`/api/v1/partner/staffing-requests/${item.id}/attachments/${file.id}`}>{file.fileName}</a>)}</article>)}</div> : <div className="staffing-empty"><span className="staffing-empty-icon"><Plus size={24}/></span><h3>{t('list.emptyTitle')}</h3><p>{t('list.emptyDescription')}</p></div>}
+    {loading ? <div className="staffing-empty" role="status">{t('list.loading')}</div> : items.length ? <div className="staffing-list">{items.map(item => <article className="staffing-card" key={item.id}><div className="staffing-card-top"><span>{item.number}</span><span className="staffing-status">{statusLabel(item.status)}</span></div><h3>{item.role?.title}</h3><p>{item.role?.grade} · {item.role?.headcount} · {item.work?.hoursPerWeek}</p><div className="staffing-card-bottom"><span>{item.role?.requiredSkills?.join(' · ')}</span><time>{t('list.submitted')}: {dateLabel(item.createdAt, locale)} · {item.work?.location}</time></div><button className="staffing-inline" onClick={async()=>{setAttachmentErrors(current=>({...current,[item.id]:false}));try{const result=await getPartnerStaffingRequest(item.id);setAttachments(current=>({...current,[item.id]:result.attachments??[]}));}catch{setAttachmentErrors(current=>({...current,[item.id]:true}));}}}>{t('list.files')}</button>{attachmentErrors[item.id]&&<p className="staffing-error" role="alert">{t('errors.unavailable')}</p>}{(attachments[item.id]??[]).map(file=><a className="staffing-file-link" key={file.id} href={`/api/v1/partner/staffing-requests/${item.id}/attachments/${file.id}`}>{file.fileName}</a>)}</article>)}</div> : <div className="staffing-empty"><span className="staffing-empty-icon"><Plus size={24}/></span><h3>{t('list.emptyTitle')}</h3><p>{t('list.emptyDescription')}</p></div>}
     {!loading&&items.length>0&&<div className="staffing-list-actions">{hasMore&&<button className="staffing-secondary" onClick={loadMore}>{t('list.more')}</button>}<button className="staffing-refresh" onClick={reload}><ArrowsClockwise size={16}/>{t('list.refresh')}</button></div>}
   </section>;
 }

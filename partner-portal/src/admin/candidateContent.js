@@ -8,8 +8,11 @@ export const CANDIDATE_TEXT_KEYS = [
   'updatedAt', 'rateChangedAt', 'rateChangedBy', 'saved', 'error', 'conflict', 'invalid',
   'invalidFile', 'serviceUnavailable', 'rejectedFile', 'externalKeyConflict', 'forbidden', 'retry', 'retryCreate', 'retryHelp', 'missingFile',
 ];
+export const CANDIDATE_FULL_NAME_KEY = 'candidates.fullName';
+
 export function candidateText(content) {
   const strings = content?.strings;
   if (!CANDIDATE_TEXT_KEYS.every(key => typeof strings?.[`candidates.${key}`] === 'string' && strings[`candidates.${key}`].trim())) return null;
-  return Object.fromEntries(CANDIDATE_TEXT_KEYS.map(key => [key, strings[`candidates.${key}`]]));
+  return { ...Object.fromEntries(CANDIDATE_TEXT_KEYS.map(key => [key, strings[`candidates.${key}`]])),
+    fullName: strings[CANDIDATE_FULL_NAME_KEY]?.trim() || 'ФИО' };
 }

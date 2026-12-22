@@ -84,6 +84,11 @@ public record StaffingRequest(UUID id, UUID ownerProfileId, UUID leadId, String 
         return withAssignee(assignedResourceManagerUsername, changedAt.isAfter(minimum) ? changedAt : minimum);
     }
 
+    public StaffingRequest completeSelection(Instant changedAt) {
+        return new StaffingRequest(id, ownerProfileId, leadId, number, idempotencyKey, role, work, selection,
+                StaffingRequestStatus.SELECTION_COMPLETED, createdAt, changedAt, version, assignedResourceManagerUsername);
+    }
+
     private static String requiredText(String value, int maxLength, String name) {
         if (value == null || value.isBlank() || value.trim().length() > maxLength)
             throw new IllegalArgumentException(name + " is invalid");

@@ -26,7 +26,7 @@ class CandidateCatalogPersistenceTest {
     @Autowired CandidateCreationStore creations;
     private CandidateProfile create(String key,String role,CandidateAvailability availability) {
         var now=Instant.parse("2026-10-30T10:00:00Z");var id=UUID.randomUUID();
-        return profiles.saveAndFlush(new CandidateProfile(id,"C-"+id.toString().replace("-",""),role,null,List.of("Java"),0,"Test",availability,key,now,now,"actor","actor",0));
+        return profiles.saveAndFlush(new CandidateProfile(id,"C-"+id.toString().replace("-",""),role,null,List.of("Java"),0,"Test",availability,key,now,now,"actor","actor",0,null));
     }
     @Test void permitsMultipleNullKeysAndCaseSensitiveValues() {
         create(null,"Java",CandidateAvailability.AVAILABLE);create(null,"Java",CandidateAvailability.AVAILABLE);
