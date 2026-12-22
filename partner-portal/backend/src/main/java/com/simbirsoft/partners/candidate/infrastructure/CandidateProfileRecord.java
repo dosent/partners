@@ -20,12 +20,13 @@ class CandidateProfileRecord {
     @Column(name="updated_at",nullable=false) Instant updatedAt;
     @Column(name="created_by",nullable=false,updatable=false) String createdBy;
     @Column(name="updated_by",nullable=false) String updatedBy;
+    @Column(name="full_name", length=200) String fullName;
     @Version Long version;
     void copy(CandidateProfile p) {
         id=p.id();code=p.code();role=p.role();grade=p.grade();skills=p.skills();experienceMonths=p.experienceMonths();
         description=p.description();availability=p.availability();externalKey=p.externalKey();createdAt=p.createdAt();
-        updatedAt=p.updatedAt();createdBy=p.createdBy();updatedBy=p.updatedBy();
+        updatedAt=p.updatedAt();createdBy=p.createdBy();updatedBy=p.updatedBy();fullName=p.fullName();
     }
     CandidateProfile value() { return new CandidateProfile(id,code,role,grade,skills,experienceMonths,description,
-        availability,externalKey,createdAt,updatedAt,createdBy,updatedBy,version==null?0:version); }
+        availability,externalKey,createdAt,updatedAt,createdBy,updatedBy,version==null?0:version,fullName); }
 }

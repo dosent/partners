@@ -46,7 +46,7 @@ class CandidateTransactionTest {
         when(storage.get(anyString())).thenAnswer(a->objects.get(a.getArgument(0)));
         doAnswer(a->{objects.remove(a.getArgument(0));return null;}).when(storage).delete(anyString());
     }
-    private CandidateCommand command(String key,String amount) { return new CandidateCommand("Java",null,List.of("Java"),0,"Backend",CandidateAvailability.AVAILABLE,key,new BigDecimal(amount),"RUB"); }
+    private CandidateCommand command(String key,String amount) { return new CandidateCommand("Java",null,List.of("Java"),0,"Backend",CandidateAvailability.AVAILABLE,key,new BigDecimal(amount),"RUB",null); }
     private CandidateDetails create(UUID key,String external) { return service.create(actor,key,command(external,"2500.50"),"cv.pdf","application/pdf",pdf); }
     @Test void persistsProfileRateCvAndReplaysAfterEditWithoutDuplication() {
         var key=UUID.randomUUID();var a=create(key,"JIRA-1");
@@ -87,7 +87,7 @@ class CandidateTransactionTest {
         assertThat(service.summaries(actor, Set.of(id)).get(id).role()).isEqualTo("Java");
 
         var unavailable = new CandidateCommand("Java", null, List.of("Java"), 0, "Backend",
-                CandidateAvailability.UNAVAILABLE, null, new BigDecimal("2500.50"), "RUB");
+                CandidateAvailability.UNAVAILABLE, null, new BigDecimal("2500.50"), "RUB", null);
         service.update(actor, id, candidate.profile().version(), unavailable);
         assertThatThrownBy(() -> tx.executeWithoutResult(status -> service.requireAttachableCv(actor, id, candidate.cv().id())))
                 .isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode().value()).isEqualTo(409));

@@ -35,6 +35,7 @@ public class JpaCandidateProfileStore implements CandidateProfileStore {
             if(q==null || q.isBlank()) return filter;
             String needle="%"+q.toLowerCase(Locale.ROOT).replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%";
             var combined=cb.or(cb.like(cb.lower(root.get("code")),needle,'\\'),
+                cb.like(cb.lower(root.get("fullName")),needle,'\\'),
                 cb.like(cb.lower(root.get("role")),needle,'\\'),cb.like(cb.lower(root.get("description")),needle,'\\'),
                 cb.like(cb.lower(root.get("externalKey")),needle,'\\'),
                 cb.like(cb.lower(((org.hibernate.query.criteria.JpaExpression<?>)root.get("skills")).cast(String.class)),needle,'\\'));

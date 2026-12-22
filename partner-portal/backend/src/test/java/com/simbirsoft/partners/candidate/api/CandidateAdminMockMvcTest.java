@@ -36,7 +36,7 @@ class CandidateAdminMockMvcTest {
         """;
     private CandidateDetails details() {
         var now=Instant.EPOCH;
-        return new CandidateDetails(new CandidateProfile(id,"C-001","Java",null,List.of("Java"),0,"Backend",CandidateAvailability.AVAILABLE,"JIRA-1",now,now,"actor","actor",0),
+        return new CandidateDetails(new CandidateProfile(id,"C-001","Java",null,List.of("Java"),0,"Backend",CandidateAvailability.AVAILABLE,"JIRA-1",now,now,"actor","actor",0,null),
             new CandidateHourlyRate(id,new BigDecimal("2500.50"),"RUB",now,"actor",0),
             new CandidateCv.Metadata(UUID.randomUUID(),1,"cv.pdf","application/pdf",20,"a".repeat(64),now));
     }

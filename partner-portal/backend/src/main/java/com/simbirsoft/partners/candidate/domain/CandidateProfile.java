@@ -5,11 +5,12 @@ import java.util.*;
 
 public record CandidateProfile(UUID id, String code, String role, String grade, List<String> skills,
         int experienceMonths, String description, CandidateAvailability availability, String externalKey,
-        Instant createdAt, Instant updatedAt, String createdBy, String updatedBy, long version) {
+        Instant createdAt, Instant updatedAt, String createdBy, String updatedBy, long version, String fullName) {
     public CandidateProfile {
         if (id == null) throw new IllegalArgumentException("id");
         code=text(code,40,"code"); role=text(role,200,"role");
         grade=grade==null || grade.isBlank()?null:text(grade,80,"grade");
+        fullName = fullName == null || fullName.isBlank() ? null : text(fullName, 200, "fullName");
         description=text(description,10000,"description");
         if(skills==null) throw new IllegalArgumentException("skills");
         var normalized=new LinkedHashMap<String,String>();

@@ -8,7 +8,7 @@ import { StaffFrame } from './StaffLoginPage';
 import './StaffStaffingRequestsPage.css';
 
 const PAGE_SIZE = 20;
-const statusLabels = { NEW: 'Новая' };
+const statusLabels = { NEW: 'Новая', SELECTION_COMPLETED: 'Подбор завершён' };
 const dateTime = value => new Intl.DateTimeFormat('ru-RU', {
   dateStyle: 'medium', timeStyle: 'short',
 }).format(new Date(value));
@@ -65,9 +65,9 @@ export function StaffStaffingRequestsPage({ session, onBack, onLogout }) {
     return () => { active = false; };
   }, [canManageCandidates]);
 
-  const updateRequestVersion = useCallback((id, version) => {
+  const updateRequestVersion = useCallback((id, version, status) => {
     setQueue(current => current && ({ ...current, items: current.items.map(row =>
-      row.id === id && row.version < version ? { ...row, version } : row,
+      row.id === id && row.version < version ? { ...row, version, status } : row,
     ) }));
   }, []);
 
@@ -124,7 +124,7 @@ export function StaffStaffingRequestsPage({ session, onBack, onLogout }) {
           const panelId = `staffing-candidates-${item.id}`;
           return <article className="staff-staffing-row" key={item.id}>
             <div className="staff-staffing-summary"><p className="staff-eyebrow">{item.number}</p>
-              <h2>{item.title}</h2><p>{item.headcount} спец. · {statusLabels[item.status] ?? item.status}</p>
+              <h2>{item.title}</h2><p>{item.headcount} спец. · {(item.status === 'SELECTION_COMPLETED' && candidateCopy?.completed) || statusLabels[item.status] || item.status}</p>
               <p>Создана {dateTime(item.createdAt)}</p>
               <p>Ответственный: <strong>{current || 'Не назначен'}</strong></p></div>
             <div className="staff-staffing-assignment"><label htmlFor={`assignee-${item.id}`}>Resource Manager</label>
