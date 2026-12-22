@@ -65,13 +65,13 @@ export function StaffModerationPage({ session, onBack, onLogout }) {
     finally { setBusy(false); }
   }
 
-  if (!canRead) return <StaffFrame><section className="staff-card staff-state-card">
+  if (!canRead) return <StaffFrame workspace><section className="staff-card staff-state-card">
     <span className="staff-icon"><X size={27}/></span><h1>Недостаточно прав</h1>
     <p className="staff-intro">Для просмотра заявок требуется разрешение на чтение очереди модерации.</p>
     <button className="staff-secondary" onClick={onBack}><ArrowLeft size={18}/>В кабинет</button>
   </section></StaffFrame>;
 
-  return <StaffFrame><div className="staff-moderation">
+  return <StaffFrame workspace><div className="staff-moderation">
     <div className="staff-admin-top"><div><p className="staff-eyebrow">Ручная проверка</p><h1>Заявки партнёров</h1></div>
       <button className="staff-secondary" onClick={onLogout}>Выйти</button></div>
     {error && <p className="staff-error" role="alert">{error}</p>}

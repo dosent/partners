@@ -1,8 +1,8 @@
-.staff-main:has(.staff-role-card) { width: min(100% - 48px, 1080px); }
+
 .staff-role-card .staff-search-label { display: block; margin-top: 20px; color: #42516e; font-size: 13px; }
 .staff-role-card > .staff-lookup-row { align-items: center; border: 1px solid #dce3ef; border-radius: 8px; padding: 0 12px; color: #8190a8; }
 .staff-role-card > .staff-lookup-row input { border: 0; outline: 0; box-shadow: none; }
-.staff-users-table-wrap { overflow-x: auto; margin-top: 18px; border: 1px solid var(--line); border-radius: 9px; }
+.staff-users-table-wrap { position: relative; overflow-x: auto; margin-top: 18px; border: 1px solid var(--line); border-radius: 9px; }
 .staff-users-table { min-width: 620px; font-size: 13px; }
 .staff-users-table thead { background: #f6f8fb; }
 .staff-users-table th, .staff-users-table td { height: auto; padding: 13px 15px; }
@@ -25,7 +25,7 @@
 .staff-role-card .staff-lookup-row:not(:has(svg)) .primary { flex: none; }
 
 @media (max-width: 700px) {
-  .staff-main:has(.staff-role-card) { width: min(100% - 24px, 1080px); }
+
   .staff-role-card .staff-lookup-row:not(:has(svg)) { flex-direction: column; }
   .staff-role-card .staff-lookup-row:not(:has(svg)) .primary { width: 100%; }
 }

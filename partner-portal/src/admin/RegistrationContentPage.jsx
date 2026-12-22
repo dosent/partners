@@ -6,6 +6,7 @@ import { STAFFING_CANDIDATE_TEXT_KEYS } from './staffingCandidateContent.js';
 import { partnerProfileContentDefaults } from '../registration/partnerProfileContentDefaults.js';
 import { STAFFING_TEXT_KEYS, STAFFING_FALLBACK_COPY } from '../partner/staffingRequestContent.js';
 import './RegistrationContentPage.css';
+import { StaffFrame } from './StaffLoginPage';
 
 const offerTypes = [
   { id: 'INDIVIDUAL', label: 'Физическое лицо' },
@@ -231,7 +232,7 @@ export function RegistrationContentPage({ session, onBack, onLogout }) {
   const published = state?.published ?? null;
   const extraKeys = useMemo(() => Object.keys(draft.strings ?? {}).filter(key => !requiredKeys.includes(key)).sort(), [draft.strings]);
 
-  useEffect(() => { loadLocale(locale); }, [locale]);
+  useEffect(() => { if (canManage) loadLocale(locale); }, [locale, canManage]);
 
   async function loadLocale(target, successMessage = '') {
     setBusy(true); setError(''); setNotice(successMessage); setMissing([]);
@@ -365,9 +366,9 @@ export function RegistrationContentPage({ session, onBack, onLogout }) {
     finally { setBusy(false); }
   }
 
-  if (!canManage) return <div className="registration-content-shell"><section className="registration-content-card"><p className="registration-content-kicker">Администрирование</p><h1>Недостаточно прав</h1><p>Для управления локализованным контентом требуется разрешение localization.manage.</p><button type="button" className="rc-button rc-button-secondary" onClick={onBack}>Вернуться в кабинет</button></section></div>;
+  if (!canManage) return <StaffFrame workspace><div className="registration-content-shell"><section className="registration-content-card"><p className="registration-content-kicker">Администрирование</p><h1>Недостаточно прав</h1><p>Для управления локализованным контентом требуется разрешение localization.manage.</p><button type="button" className="rc-button rc-button-secondary" onClick={onBack}>Вернуться в кабинет</button></section></div></StaffFrame>;
 
-  return <div className="registration-content-shell">
+  return <StaffFrame workspace><div className="registration-content-shell">
     <header className="registration-content-header"><div><p className="registration-content-kicker">Настройки портала</p><h1>Контент регистрации и кабинета</h1><p>Заполняйте и публикуйте содержимое отдельно для каждой локали.</p></div><div className="rc-header-actions"><button type="button" className="rc-button rc-button-secondary" onClick={onLogout}>Выйти</button></div></header>
     <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={importJson}/>
     <div className="registration-content-toolbar">
@@ -393,7 +394,7 @@ export function RegistrationContentPage({ session, onBack, onLogout }) {
       </form>}
     </>}
     <button type="button" className="rc-back-link" onClick={onBack}>← Вернуться в кабинет</button>
-  </div>;
+  </div></StaffFrame>;
 }
 
 function TranslationPreview({ bundle, busy, onCancel, onRefresh, onSave }) {

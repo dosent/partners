@@ -57,8 +57,8 @@ export function PortalSettingsPage({ onBack, onLogout }) {
     }
   }
 
-  return <StaffFrame>
-    <section className="staff-card portal-settings">
+  return <StaffFrame workspace>
+    <section className="portal-settings">
       <div className="portal-settings-nav">
         <button className="secondary" onClick={onBack}>К разделам</button>
         <button className="secondary" onClick={onLogout}>Выйти</button>

@@ -84,9 +84,9 @@ export function StaffRoleManagementPage({ session, onOwnRolesSaved, onBack, onLo
     finally { setBusy(false); }
   }
 
-  if (!canManage) return <StaffFrame><section className="staff-card staff-state-card"><h1>Недостаточно прав</h1><p className="staff-intro">У вашей учётной записи нет разрешения на управление доступом.</p><button className="staff-secondary" onClick={onBack}><ArrowLeft size={18}/>В кабинет</button></section></StaffFrame>;
+  if (!canManage) return <StaffFrame workspace><section className="staff-card staff-state-card"><h1>Недостаточно прав</h1><p className="staff-intro">У вашей учётной записи нет разрешения на управление доступом.</p><button className="staff-secondary" onClick={onBack}><ArrowLeft size={18}/>В кабинет</button></section></StaffFrame>;
 
-  return <StaffFrame><div className="staff-admin-top"><div><p className="staff-eyebrow">Администрирование</p><h1>Доступ сотрудников</h1></div><button className="staff-secondary" onClick={onLogout}>Выйти</button></div>
+  return <StaffFrame workspace><div className="staff-admin-top"><div><p className="staff-eyebrow">Администрирование</p><h1>Доступ сотрудников</h1></div><button className="staff-secondary" onClick={onLogout}>Выйти</button></div>
     <section className="staff-card staff-role-card">
       <p className="staff-intro">Пользователи с назначенными ролями портала. Нового сотрудника добавьте по логину.</p>
       <label className="staff-search-label" htmlFor="staff-user-filter">Поиск по логину</label>

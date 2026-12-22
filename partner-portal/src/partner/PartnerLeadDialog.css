@@ -1,0 +1,18 @@
+dialog.plb-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(720px, calc(100% - 40px));
+  max-width: none;
+  max-height: min(90dvh, 900px);
+  margin: auto;
+  overflow: auto;
+  padding: 28px;
+  border: 1px solid var(--ui-border);
+  border-radius: 17px;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  box-shadow: 0 24px 90px #10214438;
+}
+dialog.plb-detail-dialog { width: min(780px, calc(100% - 40px)); }
+.plb-dialog::backdrop { background: #101c3375; backdrop-filter: blur(3px); }
+@media (max-width: 700px) { dialog.plb-dialog { padding: 21px 18px; border-radius: 14px; } }

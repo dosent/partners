@@ -1,14 +1,14 @@
 .portal-settings {
   display: grid;
   gap: 20px;
-  max-width: 680px;
+  min-width: 0;
   width: 100%;
   color: var(--ui-text);
 }
 
 .portal-settings h1, .portal-settings p { margin: 0; }
 .portal-settings-nav { display: flex; flex-wrap: wrap; gap: 12px; }
-.portal-mode-form { display: grid; gap: 16px; justify-items: start; }
+.portal-mode-form { max-width: 960px; margin-inline: 0; display: grid; gap: 16px; justify-items: start; }
 
 .portal-mode-form fieldset {
   display: grid;
