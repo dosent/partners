@@ -1,0 +1,290 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T07:54:55.825Z",
+  "title": "Design System: Партнёрский портал",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "canonical": "#0061ff",
+        "displayName": "primary",
+        "role": "primary",
+        "tonalRamp": [
+          "hsl(218 30% 15%)",
+          "hsl(218 49% 27%)",
+          "hsl(218 61% 39%)",
+          "hsl(218 65% 51%)",
+          "hsl(218 60% 63%)",
+          "hsl(218 46% 75%)",
+          "hsl(218 26% 87%)",
+          "hsl(218 10% 95%)"
+        ]
+      },
+      "primary-hover": {
+        "canonical": "#004dcc",
+        "displayName": "primary-hover",
+        "role": "neutral",
+        "tonalRamp": [
+          "hsl(218 30% 15%)",
+          "hsl(218 49% 27%)",
+          "hsl(218 61% 39%)",
+          "hsl(218 65% 51%)",
+          "hsl(218 60% 63%)",
+          "hsl(218 46% 75%)",
+          "hsl(218 26% 87%)",
+          "hsl(218 10% 95%)"
+        ]
+      },
+      "text": {
+        "canonical": "#182640",
+        "displayName": "text",
+        "role": "neutral",
+        "tonalRamp": [
+          "hsl(218 30% 15%)",
+          "hsl(218 49% 27%)",
+          "hsl(218 61% 39%)",
+          "hsl(218 65% 51%)",
+          "hsl(218 60% 63%)",
+          "hsl(218 46% 75%)",
+          "hsl(218 26% 87%)",
+          "hsl(218 10% 95%)"
+        ]
+      },
+      "muted": {
+        "canonical": "#596980",
+        "displayName": "muted",
+        "role": "neutral",
+        "tonalRamp": [
+          "hsl(218 30% 15%)",
+          "hsl(218 49% 27%)",
+          "hsl(218 61% 39%)",
+          "hsl(218 65% 51%)",
+          "hsl(218 60% 63%)",
+          "hsl(218 46% 75%)",
+          "hsl(218 26% 87%)",
+          "hsl(218 10% 95%)"
+        ]
+      },
+      "border": {
+        "canonical": "#dce3ed",
+        "displayName": "border",
+        "role": "neutral",
+        "tonalRamp": [
+          "hsl(218 8% 15%)",
+          "hsl(218 8% 27%)",
+          "hsl(218 8% 39%)",
+          "hsl(218 8% 51%)",
+          "hsl(218 8% 63%)",
+          "hsl(218 8% 75%)",
+          "hsl(218 8% 87%)",
+          "hsl(218 8% 95%)"
+        ]
+      },
+      "surface": {
+        "canonical": "#fff",
+        "displayName": "surface",
+        "role": "neutral",
+        "tonalRamp": [
+          "hsl(218 8% 15%)",
+          "hsl(218 8% 27%)",
+          "hsl(218 8% 39%)",
+          "hsl(218 8% 51%)",
+          "hsl(218 8% 63%)",
+          "hsl(218 8% 75%)",
+          "hsl(218 8% 87%)",
+          "hsl(218 8% 95%)"
+        ]
+      },
+      "background": {
+        "canonical": "#f5f7fb",
+        "displayName": "background",
+        "role": "neutral",
+        "tonalRamp": [
+          "hsl(218 8% 15%)",
+          "hsl(218 8% 27%)",
+          "hsl(218 8% 39%)",
+          "hsl(218 8% 51%)",
+          "hsl(218 8% 63%)",
+          "hsl(218 8% 75%)",
+          "hsl(218 8% 87%)",
+          "hsl(218 8% 95%)"
+        ]
+      },
+      "selected-background": {
+        "canonical": "#e8f0ff",
+        "displayName": "selected-background",
+        "role": "neutral",
+        "tonalRamp": [
+          "hsl(218 30% 15%)",
+          "hsl(218 49% 27%)",
+          "hsl(218 61% 39%)",
+          "hsl(218 65% 51%)",
+          "hsl(218 60% 63%)",
+          "hsl(218 46% 75%)",
+          "hsl(218 26% 87%)",
+          "hsl(218 10% 95%)"
+        ]
+      },
+      "focus": {
+        "canonical": "#96baff",
+        "displayName": "focus",
+        "role": "neutral",
+        "tonalRamp": [
+          "hsl(218 30% 15%)",
+          "hsl(218 49% 27%)",
+          "hsl(218 61% 39%)",
+          "hsl(218 65% 51%)",
+          "hsl(218 60% 63%)",
+          "hsl(218 46% 75%)",
+          "hsl(218 26% 87%)",
+          "hsl(218 10% 95%)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "action": {
+        "displayName": "Действие",
+        "purpose": "Общие кнопки."
+      },
+      "page-title": {
+        "displayName": "Заголовок страницы",
+        "purpose": "Рабочий раздел кабинета."
+      },
+      "page-description": {
+        "displayName": "Описание страницы",
+        "purpose": "Пояснение к разделу."
+      },
+      "section-title": {
+        "displayName": "Заголовок секции",
+        "purpose": "Базовый h2, допускающий локальные переопределения."
+      }
+    },
+    "shadows": [
+      {
+        "name": "lead-dialog",
+        "value": "0 24px 90px #10214438",
+        "purpose": "Диалог лида."
+      },
+      {
+        "name": "public-art-card",
+        "value": "0 18px 48px #1b3d6b18",
+        "purpose": "Иллюстрация публичного лендинга; локальное исключение."
+      }
+    ],
+    "motion": [
+      {
+        "name": "button-transition",
+        "value": "background .15s, color .15s, box-shadow .15s",
+        "purpose": "Глобальные кнопки."
+      },
+      {
+        "name": "lead-spinner",
+        "value": ".8s linear infinite",
+        "purpose": "Загрузка доски; отключается при prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "portal-mobile",
+        "value": "700px"
+      },
+      {
+        "name": "portal-narrow-desktop",
+        "value": "1100px"
+      },
+      {
+        "name": "public-mobile",
+        "value": "680px"
+      },
+      {
+        "name": "public-tablet",
+        "value": "900px"
+      },
+      {
+        "name": "campaign-mobile",
+        "value": "720px"
+      }
+    ],
+    "provenance": {
+      "method": "source-scan",
+      "sources": [
+        "partner-portal/src/ui.css",
+        "partner-portal/src/styles.css",
+        "partner-portal/src/partner/PartnerPortal.css",
+        "partner-portal/src/partner/PartnerLeadBoard.css",
+        "partner-portal/src/public/PublicLandingPage.css"
+      ],
+      "limitations": "Computed styles и отрисованные страницы не проверялись. Tonal ramps синтезированы только для панели и не являются токенами приложения. Тексты примеров демонстрационные. Active в примерах повторяет hover или selected; отдельного общего active-рецепта в приложении нет. Mont берётся из окружения панели, иначе Arial."
+    }
+  },
+  "components": [
+    {
+      "name": "Главная кнопка",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Главное действие рабочего экрана.",
+      "html": "<button class=\"ds-primary\">Передать лид</button>",
+      "css": ".ds-primary{font-family:Mont,Arial,sans-serif;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:40px;max-width:100%;padding:9px 16px;border:1px solid #dce3ed;border-radius:8px;font-size:14px;font-weight:600;line-height:1.4;white-space:normal;overflow-wrap:anywhere;cursor:pointer;background:#0061ff;border-color:#0061ff;color:#fff}.ds-primary:hover:not(:disabled){background:#004dcc;border-color:#004dcc}.ds-primary:focus-visible{outline:3px solid #96baff;outline-offset:4px}.ds-primary:active{background:#004dcc}.ds-primary:disabled{opacity:.55;cursor:default}"
+    },
+    {
+      "name": "Дополнительная кнопка",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Второстепенное действие.",
+      "html": "<button class=\"ds-secondary\">Отмена</button>",
+      "css": ".ds-secondary{font-family:Mont,Arial,sans-serif;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:40px;max-width:100%;padding:9px 16px;border:1px solid #dce3ed;border-radius:8px;font-size:14px;font-weight:600;line-height:1.4;white-space:normal;overflow-wrap:anywhere;cursor:pointer;background:#fff;color:#182640}.ds-secondary:hover:not(:disabled){background:#eef4ff;border-color:#9bbbf0;color:#004dcc}.ds-secondary:focus-visible{outline:3px solid #96baff;outline-offset:4px}.ds-secondary:active{background:#eef4ff}.ds-secondary:disabled{opacity:.55;cursor:default}"
+    },
+    {
+      "name": "Поле формы",
+      "kind": "input",
+      "refersTo": "form-field",
+      "description": "Однострочное поле с видимой подписью.",
+      "html": "<label class=\"ds-label\">Название компании<input class=\"ds-input\" placeholder=\"Введите название\"></label>",
+      "css": ".ds-label{font-family:Mont,Arial,sans-serif;box-sizing:border-box;display:grid;gap:8px;color:#182640;font-size:14px}.ds-input{font-family:Mont,Arial,sans-serif;box-sizing:border-box;width:100%;min-width:0;height:44px;padding:11px 12px;border:1px solid #dce3ed;border-radius:8px;background:#fff;color:#14213d;font-size:14px;line-height:20px}.ds-input:hover{border-color:#dce3ed}.ds-input:focus-visible{border-color:#0061ff;outline:2px solid #0061ff18;outline-offset:4px}.ds-input:active{border-color:#0061ff}.ds-input[aria-invalid=true]{border-color:#c94040}"
+    },
+    {
+      "name": "Навигация",
+      "kind": "nav",
+      "refersTo": "navigation-selected",
+      "description": "Выбранный раздел кабинета.",
+      "html": "<nav aria-label=\"Разделы\"><button class=\"ds-nav\" aria-current=\"page\">Лиды</button></nav>",
+      "css": ".ds-nav{font-family:Mont,Arial,sans-serif;box-sizing:border-box;display:flex;align-items:center;min-height:48px;width:100%;padding:12px 16px;border:0;border-radius:8px;background:#e8f0ff;color:#004dcc;font-size:14px;font-weight:600;line-height:1.5;text-align:left;cursor:pointer}.ds-nav:hover{background:#edf2fa}.ds-nav:focus-visible{outline:3px solid #96baff;outline-offset:4px}.ds-nav:active{background:#e8f0ff}"
+    },
+    {
+      "name": "Статус",
+      "kind": "chip",
+      "description": "Неинтерактивный текстовый badge из глобальных стилей.",
+      "html": "<span class=\"ds-badge\">В работе</span>",
+      "css": ".ds-badge{font-family:Mont,Arial,sans-serif;box-sizing:border-box;display:inline-flex;align-items:center;padding:6px 19px;border-radius:24px;color:#0060ff;background:#eaf3ff;font-size:14px;font-weight:500;line-height:1.4;white-space:nowrap}"
+    },
+    {
+      "name": "Пустое состояние",
+      "kind": "card",
+      "description": "Плоская поверхность кабинета.",
+      "html": "<section class=\"ds-empty\"><h2>Пока нет обращений</h2><p>Здесь появятся переданные обращения.</p></section>",
+      "css": ".ds-empty{font-family:Mont,Arial,sans-serif;box-sizing:border-box;padding:28px;border:1px solid #e3e8f0;border-radius:16px;background:#fff;color:#182640}.ds-empty h2{margin:0 0 10px;font-size:20px;font-weight:600;line-height:1.35}.ds-empty p{margin:0;color:#5c6a80;font-size:14px;line-height:1.6}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Рабочий стол партнёрства",
+    "overview": "«Рабочий стол партнёрства» — спокойный, деловой и понятный интерфейс. Плоские рабочие поверхности помогают читать очереди и статусы; тени выделяют диалоги и другие временные слои.",
+    "keyCharacteristics": [
+      "Спокойная светлая рабочая среда.",
+      "Синий акцент действий и выбранной навигации.",
+      "Общая левая граница заголовков и содержимого.",
+      "Текстовые статусы и предсказуемые состояния управления."
+    ],
+    "rules": [],
+    "dos": [
+      "Do Использовать общие --ui-* для новых и изменяемых рабочих экранов.",
+      "Do Сохранять общий левый край заголовков, фильтров и содержимого.",
+      "Do Переносить длинные подписи, оставлять иконки несжимаемыми.",
+      "Do Передавать статус текстом вместе с цветом и сохранять клавиатурный фокус."
+    ],
+    "donts": [
+      "Don't Не скрывать горизонтальное переполнение документа через overflow-x: hidden на body.",
+      "Don't Не переносить декоративные тени лендинга на обычные рабочие карточки.",
+      "Don't Не принимать значения старого прототипа за новые общие токены.",
+      "Don't Не трактовать эту фиксацию CSS как результат браузерного аудита."
+    ]
+  }
+}
