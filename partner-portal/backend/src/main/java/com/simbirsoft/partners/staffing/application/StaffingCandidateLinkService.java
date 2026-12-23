@@ -4,6 +4,7 @@ import com.simbirsoft.partners.access.application.StaffPrincipal;
 import com.simbirsoft.partners.access.application.StaffRoleLookup;
 import com.simbirsoft.partners.candidate.application.CandidateService;
 import com.simbirsoft.partners.document.application.CandidateCv;
+import com.simbirsoft.partners.document.application.StaffingDeliveryDocuments;
 import com.simbirsoft.partners.staffing.domain.StaffingCandidateLink;
 import com.simbirsoft.partners.staffing.domain.StaffingRequest;
 import com.simbirsoft.partners.staffing.domain.StaffingRequestStatus;
@@ -26,14 +27,16 @@ public class StaffingCandidateLinkService {
     private final StaffRoleLookup roles;
     private final CandidateService candidates;
     private final CandidateCv cvs;
+    private final StaffingDeliveryDocuments documents;
 
     public StaffingCandidateLinkService(StaffingRequestStore requests, StaffingCandidateLinkStore links,
-            StaffRoleLookup roles, CandidateService candidates, CandidateCv cvs) {
+            StaffRoleLookup roles, CandidateService candidates, CandidateCv cvs, StaffingDeliveryDocuments documents) {
         this.requests = requests;
         this.links = links;
         this.roles = roles;
         this.candidates = candidates;
         this.cvs = cvs;
+        this.documents = documents;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -61,6 +64,9 @@ public class StaffingCandidateLinkService {
         requireOpenSelection(request, expectedVersion);
         StaffingCandidateLink link = requireLink(requestId, linkId);
         StaffingRequest saved = requests.saveAndFlush(request.withCandidateLinksChanged(Instant.now()));
+        if (documents.list(requestId).stream().anyMatch(copy -> copy.linkId().equals(linkId))) {
+            documents.remove(requestId, linkId);
+        }
         links.remove(link);
         return result(actor, saved);
     }
@@ -68,12 +74,35 @@ public class StaffingCandidateLinkService {
     @Transactional
     public Result complete(StaffPrincipal actor, UUID requestId, long expectedVersion) {
         StaffingRequest request = requireAssignment(actor, requestId);
-        requireOpenSelection(request, expectedVersion);
+        requireDeliveryEditable(request, expectedVersion);
         var current = links.list(requestId);
-        if (current.isEmpty() || current.stream().anyMatch(link -> cvs.version(link.candidateId(), link.cvId()).isEmpty())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Selection requires at least one candidate with a checked CV for each link");
+        var preparedLinks = documents.list(requestId).stream().filter(copy -> !copy.sent())
+                .map(StaffingDeliveryDocuments.Copy::linkId).collect(java.util.stream.Collectors.toSet());
+        if (current.isEmpty() || current.size() != preparedLinks.size()
+                || current.stream().anyMatch(link -> !preparedLinks.contains(link.id()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A checked partner CV is required for every candidate");
         }
-        return result(actor, requests.saveAndFlush(request.completeSelection(Instant.now())));
+        Instant now = Instant.now();
+        var updated = requests.saveAndFlush(request.markCvSent(now));
+        documents.publish(requestId, actor.username(), now);
+        return result(actor, updated);
+    }
+
+    @Transactional
+    public Result preparePartnerCv(StaffPrincipal actor, UUID requestId, UUID linkId, long expectedVersion,
+            String fileName, String contentType, byte[] bytes) {
+        var request = requireAssignment(actor, requestId);
+        requireDeliveryEditable(request, expectedVersion);
+        requireLink(requestId, linkId);
+        var updated = requests.saveAndFlush(request.withCandidateLinksChanged(Instant.now()));
+        documents.prepare(requestId, linkId, fileName, contentType, bytes);
+        return result(actor, updated);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public StaffingDeliveryDocuments.Download downloadPartnerCopy(StaffPrincipal actor, UUID requestId, UUID copyId) {
+        requireAssignment(actor, requestId);
+        return documents.download(requestId, copyId, false);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -87,14 +116,18 @@ public class StaffingCandidateLinkService {
         List<StaffingCandidateLink> currentLinks = links.list(request.id());
         if (currentLinks.isEmpty()) return new Result(request.version(), request.status(), List.of());
 
+        var copies = documents.list(request.id()).stream().collect(java.util.stream.Collectors.toMap(
+                StaffingDeliveryDocuments.Copy::linkId, copy -> copy));
         var summaries = candidates.summaries(actor, currentLinks.stream().map(StaffingCandidateLink::candidateId).toList());
         var items = currentLinks.stream().map(link -> {
             var profile = summaries.get(link.candidateId());
             var cv = cvs.version(link.candidateId(), link.cvId()).orElseThrow(() ->
                     new IllegalStateException("Attached CV version does not exist"));
             if (profile == null) throw new IllegalStateException("Linked candidate does not exist");
+            var copy = copies.get(link.id());
             return new Item(link.id(), link.candidateId(), profile.code(), profile.role(), profile.grade(),
-                    link.cvId(), cv.fileName(), profile.fullName(), profile.skills());
+                    link.cvId(), cv.fileName(), profile.fullName(), profile.skills(),
+                    copy == null ? null : new PartnerCopy(copy.id(), copy.fileName()));
         }).toList();
         return new Result(request.version(), request.status(), items);
     }
@@ -121,15 +154,28 @@ public class StaffingCandidateLinkService {
     }
 
     private static void requireOpenSelection(StaffingRequest request, long expectedVersion) {
-        if (request.version() != expectedVersion) {
-            throw new OptimisticLockingFailureException("Staffing request was changed");
-        }
+        requireVersion(request, expectedVersion);
         if (request.status() != StaffingRequestStatus.NEW) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Selection is already complete");
         }
     }
 
+    private static void requireDeliveryEditable(StaffingRequest request, long expectedVersion) {
+        requireVersion(request, expectedVersion);
+        if (request.status() == StaffingRequestStatus.CV_SENT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CVs have already been sent");
+        }
+    }
+
+    private static void requireVersion(StaffingRequest request, long expectedVersion) {
+        if (request.version() != expectedVersion) {
+            throw new OptimisticLockingFailureException("Staffing request was changed");
+        }
+    }
+
+    public record PartnerCopy(UUID id, String fileName) { }
+
     public record Result(long version, StaffingRequestStatus status, List<Item> items) { }
 
-    public record Item(UUID id, UUID candidateId, String code, String role, String grade, UUID cvId, String cvFileName, String fullName, List<String> skills) { }
+    public record Item(UUID id, UUID candidateId, String code, String role, String grade, UUID cvId, String cvFileName, String fullName, List<String> skills, PartnerCopy partnerCopy) { }
 }
