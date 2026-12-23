@@ -71,7 +71,7 @@ public class StaffingCandidateLinkAdminController {
     @ApiResponse(responseCode = "409", description = "Подбор не готов, уже завершён или версия заявки устарела")
     public CandidateLinksResponse complete(@AuthenticationPrincipal StaffPrincipal actor,
             @Parameter(description = "ID заявки") @PathVariable UUID requestId,
-            @Valid @RequestBody CompleteSelectionRequest command) {
+            @Valid @RequestBody ExpectedVersionRequest command) {
         return CandidateLinksResponse.from(service.complete(actor, requestId, command.expectedVersion()));
     }
 
@@ -82,6 +82,15 @@ public class StaffingCandidateLinkAdminController {
             @RequestPart("file") MultipartFile file) throws IOException {
         return CandidateLinksResponse.from(service.preparePartnerCv(actor, requestId, linkId, expectedVersion,
                 file.getOriginalFilename(), file.getContentType(), file.getBytes()));
+    }
+
+    @PutMapping("/{linkId}/partner-copy/attached")
+    @Operation(summary = "Подготовить партнёрскую копию из прикреплённой версии CV")
+    @ApiResponse(responseCode = "409", description = "Заявка изменена или CV уже переданы")
+    public CandidateLinksResponse useAttachedCv(@AuthenticationPrincipal StaffPrincipal actor,
+            @PathVariable UUID requestId, @PathVariable UUID linkId,
+            @Valid @RequestBody ExpectedVersionRequest command) {
+        return CandidateLinksResponse.from(service.useAttachedCv(actor, requestId, linkId, command.expectedVersion()));
     }
 
     @GetMapping("/partner-copies/{copyId}")
@@ -124,8 +133,8 @@ public class StaffingCandidateLinkAdminController {
     public record CandidateLinkRequest(@NotNull UUID candidateId, @NotNull UUID cvId,
             @NotNull @Min(0) Long expectedVersion) { }
 
-    @Schema(description = "Ожидаемая версия перед завершением подбора")
-    public record CompleteSelectionRequest(@NotNull @Min(0) Long expectedVersion) { }
+    @Schema(description = "Ожидаемая версия заявки")
+    public record ExpectedVersionRequest(@NotNull @Min(0) Long expectedVersion) { }
 
     @Schema(description = "Внутренний список кандидатов с актуальной версией заявки")
     public record CandidateLinksResponse(long version, String status, List<CandidateLinkResponse> items) {

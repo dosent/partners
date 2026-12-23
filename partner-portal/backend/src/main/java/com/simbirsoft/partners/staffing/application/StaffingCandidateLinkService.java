@@ -91,11 +91,25 @@ public class StaffingCandidateLinkService {
     @Transactional
     public Result preparePartnerCv(StaffPrincipal actor, UUID requestId, UUID linkId, long expectedVersion,
             String fileName, String contentType, byte[] bytes) {
+        return preparePartnerCv(actor, requestId, linkId, expectedVersion,
+                link -> documents.prepare(requestId, link.id(), fileName, contentType, bytes));
+    }
+
+    @Transactional
+    public Result useAttachedCv(StaffPrincipal actor, UUID requestId, UUID linkId, long expectedVersion) {
+        return preparePartnerCv(actor, requestId, linkId, expectedVersion, link -> {
+            var file = cvs.download(link.candidateId(), link.cvId());
+            documents.prepare(requestId, link.id(), file.fileName(), file.contentType(), file.bytes());
+        });
+    }
+
+    private Result preparePartnerCv(StaffPrincipal actor, UUID requestId, UUID linkId, long expectedVersion,
+            java.util.function.Consumer<StaffingCandidateLink> prepare) {
         var request = requireAssignment(actor, requestId);
         requireDeliveryEditable(request, expectedVersion);
-        requireLink(requestId, linkId);
+        var link = requireLink(requestId, linkId);
         var updated = requests.saveAndFlush(request.withCandidateLinksChanged(Instant.now()));
-        documents.prepare(requestId, linkId, fileName, contentType, bytes);
+        prepare.accept(link);
         return result(actor, updated);
     }
 

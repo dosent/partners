@@ -3,7 +3,7 @@ import { validCandidateFile } from './CandidateForm';
 import { getCandidate, getCandidates } from '../api/staffCandidatesApi';
 import {
   attachStaffingRequestCandidate, completeStaffingSelection, downloadStaffingRequestCandidateCv,
-  getStaffingRequestCandidates, prepareStaffingPartnerCv, removeStaffingRequestCandidate,
+  getStaffingRequestCandidates, prepareAttachedStaffingCv, prepareStaffingPartnerCv, removeStaffingRequestCandidate,
   staffingCandidateCvUrl, staffingPartnerCopyUrl,
 } from '../api/staffStaffingRequestsApi';
 
@@ -271,6 +271,10 @@ export function StaffingCandidatePanel({ id, requestId, onVersion, text }) {
               onClick={() => perform(() => download(link))}>{text.download}</button>
             <button type="button" className="secondary" disabled={busy}
               onClick={() => copyCvLink(link)}>{text.copyLink}</button>
+            {canTransfer && <button type="button" className="secondary" disabled={controlsDisabled}
+              onClick={() => perform(
+                () => prepareAttachedStaffingCv(requestId, link.id, snapshot.version), text.copyPrepared,
+              )}>{text.useAttachedCv}</button>}
             {canTransfer && <label className="staff-candidate-copy-field">
               {link.partnerCopy ? text.replacePartnerCopy : text.partnerCopy}
               <input type="file" accept=".pdf,.docx" disabled={controlsDisabled}
