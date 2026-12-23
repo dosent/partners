@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowClockwise, ClipboardText, X } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowRight, ArrowClockwise, ClipboardText } from '@phosphor-icons/react';
 import { changeStaffLeadStatus, getStaffLead, getStaffLeadQueue, sendStaffLeadMessage } from '../api/staffLeadsApi';
-import { StaffFrame } from './StaffLoginPage';
 
 const PAGE_SIZE = 20;
 const statuses = ['NEW', 'QUALIFICATION', 'DUPLICATE_REVIEW', 'IN_WORK', 'WON', 'LOST', 'REJECTED'];
@@ -19,7 +18,7 @@ const dateTime = value => value
   ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
   : '—';
 
-export function StaffLeadManagementPage({ session, onBack, onLogout }) {
+export function StaffLeadManagementPage({ session }) {
   const canManage = (session.permissions ?? []).includes('lead.manage');
   const [queue, setQueue] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -80,15 +79,8 @@ export function StaffLeadManagementPage({ session, onBack, onLogout }) {
     finally { setBusy(false); }
   }
 
-  if (!canManage) return <StaffFrame workspace><section className="staff-card staff-state-card">
-    <span className="staff-icon"><X size={27}/></span><h1>Недостаточно прав</h1>
-    <p className="staff-intro">Для обработки лидов требуется разрешение «Управление лидами».</p>
-    <button className="staff-secondary" onClick={onBack}><ArrowLeft size={18}/>В кабинет</button>
-  </section></StaffFrame>;
-
-  return <StaffFrame workspace><div className="staff-moderation staff-leads">
-    <div className="staff-admin-top"><div><p className="staff-eyebrow">Рабочая очередь</p><h1>Обработка лидов</h1></div>
-      <button className="staff-secondary" onClick={onLogout}>Выйти</button></div>
+  return <div className="staff-moderation staff-leads">
+    <div className="staff-admin-top"><div><p className="staff-eyebrow">Рабочая очередь</p><h1>Обработка лидов</h1></div></div>
     {error && <p className="staff-error" role="alert">{error}</p>}
     {notice && <p className="staff-success" role="status">{notice}</p>}
     {detail ? <>
@@ -143,7 +135,7 @@ export function StaffLeadManagementPage({ session, onBack, onLogout }) {
           <label htmlFor="staff-lead-search">Поиск лидов</label>
           <input id="staff-lead-search" type="search" role="searchbox" aria-label="Поиск лидов"
             value={query} onChange={event => setQuery(event.target.value)} placeholder="Компания, номер, потребность или домен"/>
-          <button className="staff-secondary" type="submit">Найти</button>
+          <button className="secondary" type="submit">Найти</button>
         </form>
         <label className="staff-lead-filter">Статус
           <select aria-label="Фильтр по статусу" value={status} onChange={event => { setStatus(event.target.value); setPage(0); }}>
@@ -173,8 +165,7 @@ export function StaffLeadManagementPage({ session, onBack, onLogout }) {
         </div></div>
       </>}
     </>}
-    <button className="staff-back-link" onClick={onBack}><ArrowLeft size={17}/>Вернуться в кабинет</button>
-  </div></StaffFrame>;
+  </div>;
 }
 
 function LeadField({ label, value }) {

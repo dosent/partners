@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { getAdminPortalMode, updatePortalMode } from '../api/staffAccessApi';
-import { StaffFrame } from './StaffLoginPage';
 import './PortalSettingsPage.css';
 
 const options = [
@@ -8,7 +7,7 @@ const options = [
   ['PORTAL', 'Партнёрский портал', 'Партнёрам доступны регистрация, вход через Яндекс ID и кабинет.'],
 ];
 
-export function PortalSettingsPage({ onBack, onLogout }) {
+export function PortalSettingsPage() {
   const [setting, setSetting] = useState(null);
   const [mode, setMode] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -57,12 +56,7 @@ export function PortalSettingsPage({ onBack, onLogout }) {
     }
   }
 
-  return <StaffFrame workspace>
-    <section className="portal-settings">
-      <div className="portal-settings-nav">
-        <button className="secondary" onClick={onBack}>К разделам</button>
-        <button className="secondary" onClick={onLogout}>Выйти</button>
-      </div>
+  return <section className="portal-settings">
       <h1>Настройки портала</h1>
       {error && <p className="staff-error" role="alert">{error}</p>}
       {(!setting && error || conflict) && <button className="secondary" onClick={reload}>Загрузить текущий режим</button>}
@@ -85,6 +79,5 @@ export function PortalSettingsPage({ onBack, onLogout }) {
         </button>
         {saved && <p role="status">Режим сохранён.</p>}
       </form>}
-    </section>
-  </StaffFrame>;
+    </section>;
 }

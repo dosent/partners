@@ -113,7 +113,7 @@ test('Resource Manager creates, finds and edits a candidate, filters availabilit
   try {
     const profile = syntheticCandidateData();
     const cv = syntheticCandidateCv();
-    await page.getByRole('button', { name: 'Кандидаты', exact: true }).click();
+    await page.getByRole('link', { name: 'Кандидаты', exact: true }).click();
     await expect(page).toHaveURL('/staff/candidates');
     await expect(page.getByRole('combobox', { name: t('filter'), exact: true })).toHaveValue('AVAILABLE');
     await search(page, uniqueFixtureId());
@@ -254,7 +254,7 @@ test('partner and staff without candidate.manage cannot read profiles, rates or 
   try {
     const profile = syntheticCandidateData();
     const created = await createViaApi(manager.context.request, profile);
-    await expect(unauthorized.page.getByRole('button', { name: 'Кандидаты', exact: true })).toHaveCount(0);
+    await expect(unauthorized.page.getByRole('link', { name: 'Кандидаты', exact: true })).toHaveCount(0);
     await unauthorized.page.goto('/staff/candidates');
     await expect(unauthorized.page.getByRole('heading', { name: 'Недостаточно прав', exact: true })).toBeVisible();
     await loginAsPartner(await partner.newPage(), uniqueFixtureId());

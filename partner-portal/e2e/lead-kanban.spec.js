@@ -173,7 +173,7 @@ test('staffing request assignment persists and enforces staff roles without part
     const managerPage = await managerContext.newPage();
     const managerSession = await loginAsStaff(managerPage, firstManager);
     expect(managerSession.permissions).toContain('staffing.request.manage');
-    await managerPage.getByRole('button', { name: 'Заявки на специалистов' }).click();
+    await managerPage.getByRole('link', { name: 'Заявки на специалистов' }).click();
     await expect(managerPage).toHaveURL('/staff/staffing-requests');
     const row = managerPage.getByRole('article').filter({ has: managerPage.getByRole('heading', { name: title, exact: true }) });
     const selector = row.getByRole('combobox', { name: `Ответственный для заявки ${staffingRequest.number}` });
@@ -204,7 +204,7 @@ test('staffing request assignment persists and enforces staff roles without part
     const unauthorizedSession = await loginAsStaff(unauthorizedPage, unauthorizedUsername);
     expect(unauthorizedSession.accessState).toBe('ACTIVE');
     expect(unauthorizedSession.permissions).not.toContain('staffing.request.manage');
-    await expect(unauthorizedPage.getByRole('button', { name: 'Заявки на специалистов' })).toHaveCount(0);
+    await expect(unauthorizedPage.getByRole('link', { name: 'Заявки на специалистов' })).toHaveCount(0);
     await unauthorizedPage.goto('/staff/staffing-requests');
     await expect(unauthorizedPage.getByRole('heading', { name: 'Недостаточно прав' })).toBeVisible();
     await expect(unauthorizedPage.getByRole('combobox')).toHaveCount(0);
@@ -756,7 +756,7 @@ test('approved partner creates and manages leads on the Kanban board safely', as
 
     // Staff with LEAD_MANAGE processes the lead in the staff workspace.
     await staffPage.goto('/staff');
-    await staffPage.getByRole('button', { name: 'Обработка лидов' }).click();
+    await staffPage.getByRole('link', { name: 'Обработка лидов' }).click();
     await expect(staffPage).toHaveURL('/staff/leads');
     await expect(staffPage.getByRole('heading', { name: 'Обработка лидов' })).toBeVisible();
     await staffPage.getByRole('searchbox', { name: 'Поиск лидов' }).fill(primaryLead.companyName);

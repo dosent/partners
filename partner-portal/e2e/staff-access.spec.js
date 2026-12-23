@@ -35,7 +35,7 @@ test('administrator grants a role and cannot remove bootstrap SYSTEM_ADMIN', asy
   let grantedContext;
   try {
     await loginAsStaff(page, 'ivan.neshin');
-    await page.getByRole('button', { name: 'Управление доступом' }).click();
+    await page.getByRole('link', { name: 'Управление доступом' }).click();
     await expect(page).toHaveURL(/\/staff\/access\/roles$/);
     await page.getByLabel('Добавить или открыть логин').fill(targetUsername);
     await page.getByRole('button', { name: 'Добавить логин' }).click();
@@ -51,8 +51,10 @@ test('administrator grants a role and cannot remove bootstrap SYSTEM_ADMIN', asy
     expect(grantedSession.accessState, 'granted staff session API state').toBe('ACTIVE');
     expect(grantedSession.roles, 'granted staff session roles').toContain('PARTNER_MANAGER');
     expect(grantedSession.permissions, 'granted staff session permissions').toContain('partner.application.decide');
-    await expect(grantedPage.getByRole('button', { name: 'Модерация заявок' })).toBeVisible();
-    await expect(grantedPage.getByRole('button', { name: 'Настройки портала' })).toHaveCount(0);
+    await expect(grantedPage.getByRole('link', { name: 'Заявки партнёров' })).toBeVisible();
+    await expect(grantedPage.getByRole('link', { name: 'Настройки портала' })).toHaveCount(0);
+    await expect(grantedPage.getByRole('heading', { name: 'Администрирование' })).toHaveCount(0);
+    await expect(grantedPage).toHaveURL(/\/staff\/leads$/);
     expect((await grantedContext.request.get('/api/v1/admin/portal-mode')).status()).toBe(403);
     expect((await updatePortalMode(grantedContext.request, 'LANDING', 0)).status()).toBe(403);
 
@@ -78,29 +80,27 @@ test('administrator grants a role and cannot remove bootstrap SYSTEM_ADMIN', asy
 test('staff navigation reflects changes to the signed-in administrator’s roles', async ({ page }) => {
   const username = 'ivan.neshin';
   const session = await loginAsStaff(page, username);
-  const staffingButton = page.getByRole('button', { name: 'Заявки на специалистов' });
-  const accessButton = page.getByRole('button', { name: 'Управление доступом' });
+  const staffingLink = page.getByRole('link', { name: 'Заявки на специалистов' });
+  const accessLink = page.getByRole('link', { name: 'Управление доступом' });
 
   async function setResourceManager(enabled) {
-    await accessButton.click();
+    await accessLink.click();
     await page.getByRole('row', { name: /ivan\.neshin/ }).getByRole('button', { name: 'Изменить' }).click();
     await page.getByLabel('Менеджер ресурсов').setChecked(enabled);
     page.once('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'Сохранить роли' }).click();
     await expect(page.getByRole('status')).toContainText('сохранены роли');
-    await page.getByRole('button', { name: 'Вернуться в кабинет' }).click();
   }
 
   try {
-    await expect(staffingButton).toHaveCount(0);
+    await expect(staffingLink).toHaveCount(0);
     await setResourceManager(true);
-    await staffingButton.click();
+    await staffingLink.click();
     await expect(page.getByRole('heading', { name: 'Заявки на специалистов' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Обновить' })).toBeEnabled();
-    await page.getByRole('button', { name: 'Вернуться в кабинет' }).click();
 
     await setResourceManager(false);
-    await expect(staffingButton).toHaveCount(0);
+    await expect(staffingLink).toHaveCount(0);
     expect((await page.request.get('/api/v1/admin/staffing-requests')).status()).toBe(403);
   } finally {
     const response = await replaceRoles(page.request, username, session.roles);

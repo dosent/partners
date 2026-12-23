@@ -17,7 +17,7 @@ test('administrator switches between the campaign and the full portal', async ({
     await page.getByLabel('Логин').fill('ivan.neshin');
     await page.getByLabel('Пароль').fill('e2e-password');
     await page.getByRole('button', { name: 'Войти', exact: true }).click();
-    await page.getByRole('button', { name: 'Настройки портала' }).click();
+    await page.getByRole('link', { name: 'Настройки портала' }).click();
     const before = await (await context.request.get(adminEndpoint)).json();
 
     const withoutCsrf = await context.request.put(adminEndpoint, {

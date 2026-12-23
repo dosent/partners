@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ClipboardText, X } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowRight, Check, ClipboardText } from '@phosphor-icons/react';
 import {
   approvePartnerApplication,
   getManualReviewQueue,
@@ -7,7 +7,6 @@ import {
   rejectPartnerApplication,
   requestPartnerApplicationChanges,
 } from '../api/staffAccessApi';
-import { StaffFrame } from './StaffLoginPage';
 
 const PAGE_SIZE = 20;
 const typeLabels = { INDIVIDUAL: 'Физическое лицо', LEGAL_ENTITY: 'Юридическое лицо', SOLE_PROPRIETOR: 'Индивидуальный предприниматель' };
@@ -17,7 +16,7 @@ const statusLabels = {
 };
 const dateTime = value => value ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
 
-export function StaffModerationPage({ session, onBack, onLogout }) {
+export function StaffModerationPage({ session }) {
   const canRead = (session.permissions ?? []).includes('partner.application.read');
   const canDecide = (session.permissions ?? []).includes('partner.application.decide');
   const [page, setPage] = useState(0);
@@ -65,15 +64,8 @@ export function StaffModerationPage({ session, onBack, onLogout }) {
     finally { setBusy(false); }
   }
 
-  if (!canRead) return <StaffFrame workspace><section className="staff-card staff-state-card">
-    <span className="staff-icon"><X size={27}/></span><h1>Недостаточно прав</h1>
-    <p className="staff-intro">Для просмотра заявок требуется разрешение на чтение очереди модерации.</p>
-    <button className="staff-secondary" onClick={onBack}><ArrowLeft size={18}/>В кабинет</button>
-  </section></StaffFrame>;
-
-  return <StaffFrame workspace><div className="staff-moderation">
-    <div className="staff-admin-top"><div><p className="staff-eyebrow">Ручная проверка</p><h1>Заявки партнёров</h1></div>
-      <button className="staff-secondary" onClick={onLogout}>Выйти</button></div>
+  return <div className="staff-moderation">
+    <div className="staff-admin-top"><div><p className="staff-eyebrow">Ручная проверка</p><h1>Заявки партнёров</h1></div></div>
     {error && <p className="staff-error" role="alert">{error}</p>}
     {notice && <p className="staff-success" role="status">{notice}</p>}
     {selectedId ? <>
@@ -101,8 +93,7 @@ export function StaffModerationPage({ session, onBack, onLogout }) {
         </div></div>
       </>}
     </>}
-    <button className="staff-back-link" onClick={onBack}><ArrowLeft size={17}/>Вернуться в кабинет</button>
-  </div></StaffFrame>;
+  </div>;
 }
 
 function ApplicationCard({ application, canDecide, busy, reason, manager, onReason, onManager, onDecision }) {
