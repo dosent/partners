@@ -94,3 +94,11 @@ export async function prepareStaffingPartnerCv(id, linkId, expectedVersion, file
     { method: 'PUT', credentials: 'include', headers: await csrfHeaders(), body },
   ));
 }
+
+export async function prepareAttachedStaffingCv(id, linkId, expectedVersion) {
+  return decode(await fetch(`${candidateLinkUrl(id, linkId)}/partner-copy/attached`, {
+    method: 'PUT', credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...await csrfHeaders() },
+    body: JSON.stringify({ expectedVersion }),
+  }));
+}

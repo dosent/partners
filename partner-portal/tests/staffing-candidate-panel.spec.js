@@ -40,8 +40,8 @@ async function openCandidatePanel(page, { initialLink = false, conflict = false,
       }
       return json(state);
     }
-    if (path.endsWith('/saved-link/partner-copy')) {
-      expect(url.searchParams.get('expectedVersion')).toBe(String(state.version));
+    if (path.endsWith('/saved-link/partner-copy/attached')) {
+      expect(request.postDataJSON()).toEqual({ expectedVersion: state.version });
       state = { ...state, version: state.version + 1,
         items: [{ ...link, partnerCopy: { id: 'checked-copy', fileName: 'Копия.pdf' } }] };
       return json(state);
@@ -100,9 +100,7 @@ test('the responsible manager can deliver a previously completed selection in th
   await expect(panel.getByRole('searchbox')).toHaveCount(0);
   const transfer = panel.getByRole('button', { name: 'Передать CV партнёру' });
   await expect(transfer).toBeDisabled();
-  await panel.getByLabel(/CV для партнёра/).setInputFiles({
-    name: 'Копия.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7'),
-  });
+  await panel.getByRole('button', { name: 'Использовать прикреплённое CV' }).click();
   await expect(transfer).toBeEnabled();
   await transfer.click();
   await expect(panel.getByRole('status')).toContainText('Резюме переданы партнёру');
