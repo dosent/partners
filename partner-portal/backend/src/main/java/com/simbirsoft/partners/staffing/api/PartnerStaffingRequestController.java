@@ -3,6 +3,9 @@ package com.simbirsoft.partners.staffing.api;
 import com.simbirsoft.partners.access.application.PartnerPrincipal;
 import com.simbirsoft.partners.staffing.application.StaffingRequestAttachmentPort;
 import com.simbirsoft.partners.staffing.application.StaffingRequestService;
+import com.simbirsoft.partners.staffing.application.StaffingDeliveryService;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -35,8 +38,11 @@ import com.simbirsoft.partners.shared.api.FieldValidationException;
 public class PartnerStaffingRequestController {
     private final StaffingRequestService service;
     private final StaffingRequestAttachmentPort attachments;
-    public PartnerStaffingRequestController(StaffingRequestService service, StaffingRequestAttachmentPort attachments) {
-        this.service=service; this.attachments=attachments;
+    private final StaffingDeliveryService delivery;
+
+    public PartnerStaffingRequestController(StaffingRequestService service, StaffingRequestAttachmentPort attachments,
+            StaffingDeliveryService delivery) {
+        this.service=service; this.attachments=attachments; this.delivery=delivery;
     }
 
     @PostMapping
@@ -63,15 +69,35 @@ public class PartnerStaffingRequestController {
     @Operation(summary="Получить свои заявки")
     public StaffingRequestPageResponse list(@AuthenticationPrincipal PartnerPrincipal principal,
             @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size) {
-        return StaffingRequestPageResponse.from(service.list(principal, page, size), page, size);
+        return new StaffingRequestPageResponse(service.list(principal, page, size).stream()
+                .map(request -> StaffingRequestResponse.from(request, delivery.progress(request))).toList(), page, size);
     }
 
     @GetMapping("/{requestId}")
     @Operation(summary="Получить свою заявку")
     public StaffingRequestResponse get(@AuthenticationPrincipal PartnerPrincipal principal, @PathVariable UUID requestId) {
         var request = service.get(principal, requestId);
-        return StaffingRequestResponse.from(request, attachments.list(service.ownerId(principal), requestId));
+        return StaffingRequestResponse.from(request, attachments.list(service.ownerId(principal), requestId), delivery.progress(request));
     }
+
+    @GetMapping("/{requestId}/candidate-resumes")
+    @Operation(summary = "Получить отправленные резюме по своей заявке")
+    public List<SentCvResponse> sentResumes(@AuthenticationPrincipal PartnerPrincipal principal,
+            @PathVariable UUID requestId) {
+        return delivery.partnerFiles(principal, requestId).stream()
+                .map(file -> new SentCvResponse(file.id(), file.fileName())).toList();
+    }
+
+    @GetMapping("/{requestId}/candidate-resumes/{fileId}")
+    @Operation(summary = "Скачать отправленное резюме по своей заявке")
+    public ResponseEntity<byte[]> downloadResume(@AuthenticationPrincipal PartnerPrincipal principal,
+            @PathVariable UUID requestId, @PathVariable UUID fileId) {
+        var file = delivery.partnerDownload(principal, requestId, fileId);
+        return StaffingDeliveryAdminController.download(file.fileName(), file.contentType(), file.bytes());
+    }
+
+    @Schema(description = "Отправленный файл CV без внутренних метаданных кандидата")
+    public record SentCvResponse(UUID id, String fileName) { }
 
     @PostMapping(value="/{requestId}/attachments", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary="Добавить проверенное вложение к сохранённой заявке")

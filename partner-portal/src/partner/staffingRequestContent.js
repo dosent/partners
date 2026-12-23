@@ -76,6 +76,21 @@ export const STAFFING_TEXT_KEYS = [
   "form.continueWithoutFile"
 ];
 
+export const STAFFING_DELIVERY_COPY = {
+  'progress.RECEIVED': 'Заявка получена',
+  'progress.IN_SELECTION': 'Идёт подбор',
+  'progress.SELECTION_COMPLETED': 'Подбор завершён',
+  'progress.CV_SENT': 'Резюме отправлены',
+  'list.yourFiles': 'Ваши файлы',
+  'list.noFiles': 'Файлов нет',
+  'list.candidateResumes': 'Резюме кандидатов',
+  'list.downloadCv': 'Скачать',
+  'list.specialists': 'специалистов',
+  'list.specialistsOne': 'специалист',
+  'list.specialistsFew': 'специалиста',
+  'list.hoursPerWeek': 'ч/нед.',
+};
+
 export const STAFFING_FALLBACK_COPY = {
   "RU": {
     "staffing.list.eyebrow": "Подбор команды",

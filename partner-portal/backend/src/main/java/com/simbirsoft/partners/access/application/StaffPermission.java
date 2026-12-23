@@ -5,6 +5,7 @@ public enum StaffPermission {
     PARTNER_APPLICATION_DECIDE("partner.application.decide"),
     LEAD_MANAGE("lead.manage"),
     STAFFING_REQUEST_MANAGE("staffing.request.manage"),
+    STAFFING_CV_SEND("staffing.cv.send"),
     CANDIDATE_MANAGE("candidate.manage"),
     FINANCE_MANAGE("finance.manage"),
     STAFF_ACCESS_MANAGE("staff.access.manage"),

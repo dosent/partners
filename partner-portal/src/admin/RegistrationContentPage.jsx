@@ -4,7 +4,7 @@ import { getRegistrationContentAdmin, publishRegistrationContent, saveRegistrati
 import { CANDIDATE_FULL_NAME_KEY, CANDIDATE_TEXT_KEYS } from './candidateContent.js';
 import { STAFFING_CANDIDATE_EXTRA_COPY, STAFFING_CANDIDATE_TEXT_KEYS } from './staffingCandidateContent.js';
 import { partnerProfileContentDefaults } from '../registration/partnerProfileContentDefaults.js';
-import { STAFFING_TEXT_KEYS, STAFFING_FALLBACK_COPY } from '../partner/staffingRequestContent.js';
+import { STAFFING_TEXT_KEYS, STAFFING_FALLBACK_COPY, STAFFING_DELIVERY_COPY } from '../partner/staffingRequestContent.js';
 import './RegistrationContentPage.css';
 import { StaffFrame } from './StaffLoginPage';
 
@@ -163,7 +163,8 @@ const defaultMetadata = { privacyNoticeVersion: '1.0', privacyNoticeTitle: 'Со
 const optionalPortalKeys = ['portal.actions.logout', 'portal.actions.loggingOut', 'portal.errors.logout'];
 const optionalStaffingCandidateKeys = [...STAFFING_CANDIDATE_TEXT_KEYS, ...Object.keys(STAFFING_CANDIDATE_EXTRA_COPY)]
   .map(key => `staffCandidates.${key}`);
-const optionalSelectionKeys = [CANDIDATE_FULL_NAME_KEY, 'staffing.status.SELECTION_COMPLETED'];
+const optionalSelectionKeys = [CANDIDATE_FULL_NAME_KEY, 'staffing.status.SELECTION_COMPLETED',
+  ...Object.keys(STAFFING_DELIVERY_COPY).map(key => `staffing.${key}`)];
 const bundleLocales = ['ru', 'kz', 'en'];
 const bundleKeys = [...new Set([...requiredKeys, ...Object.keys(defaultStrings),
   ...CANDIDATE_TEXT_KEYS.map(key => `candidates.${key}`)])];

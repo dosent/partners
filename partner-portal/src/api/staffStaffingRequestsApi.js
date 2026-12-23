@@ -82,3 +82,37 @@ export async function downloadStaffingRequestCandidateCv(id, linkId) {
   if (!response.ok) await decode(response);
   return response.blob();
 }
+
+const DELIVERIES = '/api/v1/admin/staffing-deliveries';
+export const staffingDeliveryUrl = id => `${DELIVERIES}/${encodeURIComponent(id)}`;
+
+export async function getStaffingDeliveryQueue(page) {
+  return decode(await fetch(`${DELIVERIES}?page=${page}`, { credentials: 'include' }));
+}
+
+export async function getStaffingDelivery(id, signal) {
+  return decode(await fetch(staffingDeliveryUrl(id), { credentials: 'include', signal }));
+}
+
+export async function prepareStaffingDeliveryCv(id, linkId, expectedVersion, file) {
+  const body = new FormData();
+  body.append('file', file, file.name);
+  return decode(await fetch(
+    `${staffingDeliveryUrl(id)}/copies/${encodeURIComponent(linkId)}?expectedVersion=${expectedVersion}`,
+    { method: 'PUT', credentials: 'include', headers: await csrfHeaders(), body },
+  ));
+}
+
+export async function removeStaffingDeliveryCv(id, linkId, expectedVersion) {
+  return decode(await fetch(
+    `${staffingDeliveryUrl(id)}/copies/${encodeURIComponent(linkId)}?expectedVersion=${expectedVersion}`,
+    { method: 'DELETE', credentials: 'include', headers: await csrfHeaders() },
+  ));
+}
+
+export async function sendStaffingDelivery(id, expectedVersion) {
+  return decode(await fetch(`${staffingDeliveryUrl(id)}/send`, {
+    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...await csrfHeaders() },
+    body: JSON.stringify({ expectedVersion }),
+  }));
+}

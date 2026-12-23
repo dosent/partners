@@ -100,3 +100,6 @@
   .staff-candidate-panel-list li { grid-template-columns: minmax(0, 1fr); }
   .staff-candidate-panel-list li > :nth-child(2) { justify-self: start; }
 }
+
+.staff-candidate-panel-actions label { min-width: 0; }
+.staff-candidate-panel-actions input[type=file] { display: block; max-width: 100%; }
