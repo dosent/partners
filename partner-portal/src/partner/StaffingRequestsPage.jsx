@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Plus, ArrowsClockwise } from '@phosphor-icons/react';
 import { getAllPartnerLeads } from '../api/partnerLeadsApi';
-import { createPartnerStaffingRequest, getPartnerStaffingRequest, getPartnerStaffingRequests, uploadPartnerStaffingAttachment } from '../api/staffingRequestsApi';
+import { candidateResumesUrl, createPartnerStaffingRequest, getCandidateResumes, getPartnerStaffingRequest, getPartnerStaffingRequests, uploadPartnerStaffingAttachment } from '../api/staffingRequestsApi';
 import { createRequestId } from '../utils/requestId.js';
 import './StaffingRequestsPage.css';
 import { PartnerPageHeading } from './PartnerPageHeading';
+import { STAFFING_DELIVERY_COPY } from './staffingRequestContent';
 
 const initial = () => ({ leadId: '', title: '', headcount: '1', grade: '', requiredSkills: '', preferredSkills: '',
   taskDescription: '', hoursPerWeek: '40', mode: 'REMOTE', location: '', workOutsideRussiaAllowed: false,
@@ -14,8 +15,44 @@ const splitSkills = value => value.split(/[,\n]/).map(skill => skill.trim()).fil
 const dateLabel = (value, locale) => value ? new Intl.DateTimeFormat(({ RU: 'ru-RU', KZ: 'kk-KZ', EN: 'en-US' })[locale] ?? 'ru-RU', { dateStyle: 'medium' }).format(new Date(value)) : null;
 const selectionCompletedLabel = 'Подбор завершён';
 
+function CandidateResumes({ id, t, copy }) {
+  const [files, setFiles] = useState(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getCandidateResumes(id, controller.signal).then(result => {
+      if (!controller.signal.aborted) setFiles(result);
+    }).catch(() => {
+      if (!controller.signal.aborted) setError(true);
+    });
+    return () => controller.abort();
+  }, [id, attempt]);
+
+  return <section className="staffing-card-files" aria-label={copy('list.candidateResumes')}>
+    <h4>{copy('list.candidateResumes')}</h4>
+    {error ? <><p className="staffing-error" role="alert">{t('errors.unavailable')}</p>
+      <button className="staffing-inline" onClick={() => {
+        setError(false);
+        setAttempt(value => value + 1);
+      }}>{t('errors.retry')}</button></> : !files && <p role="status">{t('list.loading')}</p>}
+    {files?.map(file => <div className="staffing-resume" key={file.id}>
+      <span>{file.fileName}</span>
+      <a className="staffing-file-link" href={`${candidateResumesUrl(id)}/${encodeURIComponent(file.id)}`}
+        aria-label={`${copy('list.downloadCv')} ${file.fileName}`}>{copy('list.downloadCv')}</a>
+    </div>)}
+  </section>;
+}
+
 export function StaffingRequestsPage({ text = key => key, locale = 'RU' }) {
   const t = key => text(`staffing.${key}`);
+  const copy = key => t(key) || STAFFING_DELIVERY_COPY[key];
+  const plural = new Intl.PluralRules(({ RU: 'ru', KZ: 'kk', EN: 'en' })[locale] ?? 'ru');
+  const specialistCount = count => {
+    const suffix = ({ one: 'One', few: 'Few' })[plural.select(count)] ?? '';
+    return `${count} ${copy(`list.specialists${suffix}`)}`;
+  };
   const statusLabel = status => status === 'SELECTION_COMPLETED'
     ? t('status.SELECTION_COMPLETED') || selectionCompletedLabel
     : t(`status.${status}`);
@@ -158,7 +195,7 @@ export function StaffingRequestsPage({ text = key => key, locale = 'RU' }) {
   return <section className="staffing-page">
     <PartnerPageHeading title={t('list.title')} description={t('list.description')}><button className="staffing-primary" onClick={beginCreate}><Plus size={18}/>{t('list.create')}</button></PartnerPageHeading>
     {error && <p className="staffing-error" role="alert">{error}<button className="staffing-inline" onClick={reload}>{t('errors.retry')}</button></p>}
-    {loading ? <div className="staffing-empty" role="status">{t('list.loading')}</div> : items.length ? <div className="staffing-list">{items.map(item => <article className="staffing-card" key={item.id}><div className="staffing-card-top"><span>{item.number}</span><span className="staffing-status">{statusLabel(item.status)}</span></div><h3>{item.role?.title}</h3><p>{item.role?.grade} · {item.role?.headcount} · {item.work?.hoursPerWeek}</p><div className="staffing-card-bottom"><span>{item.role?.requiredSkills?.join(' · ')}</span><time>{t('list.submitted')}: {dateLabel(item.createdAt, locale)} · {item.work?.location}</time></div><button className="staffing-inline" onClick={async()=>{setAttachmentErrors(current=>({...current,[item.id]:false}));try{const result=await getPartnerStaffingRequest(item.id);setAttachments(current=>({...current,[item.id]:result.attachments??[]}));}catch{setAttachmentErrors(current=>({...current,[item.id]:true}));}}}>{t('list.files')}</button>{attachmentErrors[item.id]&&<p className="staffing-error" role="alert">{t('errors.unavailable')}</p>}{(attachments[item.id]??[]).map(file=><a className="staffing-file-link" key={file.id} href={`/api/v1/partner/staffing-requests/${item.id}/attachments/${file.id}`}>{file.fileName}</a>)}</article>)}</div> : <div className="staffing-empty"><span className="staffing-empty-icon"><Plus size={24}/></span><h3>{t('list.emptyTitle')}</h3><p>{t('list.emptyDescription')}</p></div>}
+    {loading ? <div className="staffing-empty" role="status">{t('list.loading')}</div> : items.length ? <div className="staffing-list">{items.map(item => <article className="staffing-card" key={item.id}><div className="staffing-card-top"><span>{item.number}</span><span className="staffing-status">{item.progress ? copy(`progress.${item.progress}`) : statusLabel(item.status)}</span></div><h3>{item.role?.title}</h3><p>{item.role?.grade} · {specialistCount(item.role?.headcount)} · {item.work?.hoursPerWeek} {copy('list.hoursPerWeek')}</p><div className="staffing-card-bottom"><span>{item.role?.requiredSkills?.join(' · ')}</span><time>{t('list.submitted')}: {dateLabel(item.createdAt, locale)} · {item.work?.location}</time></div><button className="staffing-inline" onClick={async()=>{setAttachmentErrors(current=>({...current,[item.id]:false}));try{const result=await getPartnerStaffingRequest(item.id);setAttachments(current=>({...current,[item.id]:result.attachments??[]}));}catch{setAttachmentErrors(current=>({...current,[item.id]:true}));}}}>{copy('list.yourFiles')}</button>{attachmentErrors[item.id]&&<p className="staffing-error" role="alert">{t('errors.unavailable')}</p>}{attachments[item.id]?.length === 0 && <p>{copy('list.noFiles')}</p>}{(attachments[item.id]??[]).map(file=><a className="staffing-file-link" key={file.id} href={`/api/v1/partner/staffing-requests/${item.id}/attachments/${file.id}`}>{file.fileName}</a>)}{item.progress === 'CV_SENT' && <CandidateResumes id={item.id} t={t} copy={copy}/>}</article>)}</div> : <div className="staffing-empty"><span className="staffing-empty-icon"><Plus size={24}/></span><h3>{t('list.emptyTitle')}</h3><p>{t('list.emptyDescription')}</p></div>}
     {!loading&&items.length>0&&<div className="staffing-list-actions">{hasMore&&<button className="staffing-secondary" onClick={loadMore}>{t('list.more')}</button>}<button className="staffing-refresh" onClick={reload}><ArrowsClockwise size={16}/>{t('list.refresh')}</button></div>}
   </section>;
 }

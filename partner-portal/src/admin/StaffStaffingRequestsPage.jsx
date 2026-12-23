@@ -8,7 +8,7 @@ import { StaffFrame } from './StaffLoginPage';
 import './StaffStaffingRequestsPage.css';
 
 const PAGE_SIZE = 20;
-const statusLabels = { NEW: 'Новая', SELECTION_COMPLETED: 'Подбор завершён' };
+const statusLabels = { NEW: 'Новая', SELECTION_COMPLETED: 'Подбор завершён', CV_SENT: 'Резюме отправлены' };
 const dateTime = value => new Intl.DateTimeFormat('ru-RU', {
   dateStyle: 'medium', timeStyle: 'short',
 }).format(new Date(value));

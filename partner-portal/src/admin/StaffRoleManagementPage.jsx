@@ -7,6 +7,7 @@ import './StaffRoleManagementPage.css';
 const roleOptions = [
   ['PARTNER_MANAGER', 'Менеджер партнёров'],
   ['RESOURCE_MANAGER', 'Менеджер ресурсов'],
+  ['PRESALE', 'Пресейл'],
   ['FINANCE_CONTROLLER', 'Финансовый контролёр'],
   ['SYSTEM_ADMIN', 'Системный администратор'],
 ];

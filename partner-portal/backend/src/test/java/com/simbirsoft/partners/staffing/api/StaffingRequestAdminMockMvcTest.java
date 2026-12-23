@@ -7,6 +7,7 @@ import com.simbirsoft.partners.access.infrastructure.PartnerAuthenticationToken;
 import com.simbirsoft.partners.audit.application.StaffingRequestAssignmentAudit;
 import com.simbirsoft.partners.candidate.application.CandidateService;
 import com.simbirsoft.partners.document.application.CandidateCv;
+import com.simbirsoft.partners.document.application.StaffingDeliveryDocuments;
 import com.simbirsoft.partners.staffing.domain.StaffingCandidateLink;
 import com.simbirsoft.partners.lead.application.LeadPartnerContextLookup;
 import com.simbirsoft.partners.partner.application.PartnerProfileService;
@@ -30,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = {StaffingRequestAdminController.class, StaffingCandidateLinkAdminController.class,
         PartnerStaffingRequestController.class})
-@Import({SecurityConfiguration.class, StaffingRequestService.class, StaffingCandidateLinkService.class})
+@Import({SecurityConfiguration.class, StaffingRequestService.class, StaffingCandidateLinkService.class, StaffingDeliveryService.class})
 class StaffingRequestAdminMockMvcTest {
     @Autowired MockMvc mvc;
     @MockitoBean PortalModeService portalMode;
@@ -44,6 +45,7 @@ class StaffingRequestAdminMockMvcTest {
     @MockitoBean StaffingCandidateLinkStore links;
     @MockitoBean CandidateService candidates;
     @MockitoBean CandidateCv cvs;
+    @MockitoBean StaffingDeliveryDocuments deliveryDocuments;
     private final StaffingRequest request = StaffingRequest.create(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
             "SR-TEST", UUID.randomUUID(), new StaffingRequest.RoleRequirements("Java developer", 2, "Middle", List.of("Java"), List.of(), "Build services"),
             new StaffingRequest.WorkConditions(40, StaffingRequest.WorkMode.REMOTE, "Russia", false, null, true),

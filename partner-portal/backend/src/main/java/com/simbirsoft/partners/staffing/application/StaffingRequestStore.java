@@ -9,6 +9,7 @@ public interface StaffingRequestStore {
     StaffingRequest save(StaffingRequest request);
     StaffingRequest saveAndFlush(StaffingRequest request);
     Optional<StaffingRequest> findAny(UUID requestId);
+    StaffPage findDeliveryPage(int page, int size);
     StaffPage findStaffPage(int page, int size);
     Optional<StaffingRequest> findOwned(UUID requestId, UUID ownerProfileId);
     List<StaffingRequest> findOwnedPage(UUID ownerProfileId, int page, int size);
