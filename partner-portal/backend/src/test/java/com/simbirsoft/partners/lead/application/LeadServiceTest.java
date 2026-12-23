@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.ArgumentMatchers.eq;
@@ -33,12 +34,13 @@ import org.springframework.web.server.ResponseStatusException;
 class LeadServiceTest {
     @Mock LeadStore store;
     @Mock LeadPartnerIdentity identity;
+    @Mock org.springframework.context.ApplicationEventPublisher events;
     PartnerPrincipal principal = new PartnerPrincipal("yandex", "subject-1");
     UUID owner = UUID.randomUUID();
     UUID leadId = UUID.randomUUID();
     LeadService service;
 
-    @BeforeEach void setUp() { service = new LeadService(store, identity); lenient().when(identity.profileId(principal)).thenReturn(owner); }
+    @BeforeEach void setUp() { service = new LeadService(store, identity, events); lenient().when(identity.profileId(principal)).thenReturn(owner); }
 
     @Test
     void partnerMessageProjectionExcludesInternalNotesEvenIfStoreReturnsThem() {
@@ -111,6 +113,15 @@ class LeadServiceTest {
 
         assertThat(service.sendStaffMessage(new StaffPrincipal("manager"), leadId, " Запрошены уточнения ", false))
                 .isEqualTo(note);
+        verify(events).publishEvent(com.simbirsoft.partners.notification.application.PartnerEmailEvent.profile(
+                "LEAD_PUBLIC_REPLY", note.id(), "", owner));
+    }
+
+    @Test
+    void staffInternalNoteDoesNotPublishEmailEvent() {
+        when(store.findAny(leadId)).thenReturn(Optional.of(lead(leadId, owner)));
+        service.sendStaffMessage(new StaffPrincipal("manager"), leadId, "Внутренняя заметка", true);
+        verifyNoInteractions(events);
     }
 
     @Test

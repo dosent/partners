@@ -36,6 +36,7 @@ class StaffingRequestAdminMockMvcTest {
     @Autowired MockMvc mvc;
     @MockitoBean PortalModeService portalMode;
     @MockitoBean StaffingRequestStore requests;
+    @MockitoBean org.springframework.transaction.PlatformTransactionManager transactions;
     @MockitoBean LeadPartnerContextLookup leads;
     @MockitoBean PartnerProfileService profiles;
     @MockitoBean StaffAccessService staffAccess;

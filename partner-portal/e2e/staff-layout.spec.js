@@ -1,6 +1,6 @@
 import { expect, test, loginAsStaff, ensurePublishedTestContent } from './support/fixtures.js';
 import { uniqueFixtureId } from './support/test-data.js';
-const sections = ['candidates','settings','leads','staffing-requests','moderation','registration-content','access/roles'];
+const sections = ['candidates','settings','leads','staffing-requests','moderation','registration-content','email-notifications','access/roles'];
 
 test('staff sections share workspace geometry with real API and enforce permissions', async ({ page, browser }) => {
   test.setTimeout(120_000);
@@ -21,7 +21,7 @@ test('staff sections share workspace geometry with real API and enforce permissi
     const nav = staff.getByRole('navigation', { name: 'Разделы кабинета' });
     await expect(nav.getByRole('link')).toHaveText([
       'Кандидаты', 'Обработка лидов', 'Заявки на специалистов', 'Заявки партнёров',
-      'Тексты регистрации', 'Настройки портала', 'Управление доступом',
+      'Тексты регистрации', 'Настройки портала', 'Почтовые уведомления', 'Управление доступом',
     ]);
     await expect(nav.getByRole('link', { name: 'Кандидаты' })).toHaveAttribute('aria-current', 'page');
     await nav.getByRole('link', { name: 'Заявки партнёров' }).click();
@@ -70,7 +70,7 @@ test('staff sections share workspace geometry with real API and enforce permissi
       await denied.goto('/staff/'+section);
       await expect(denied.locator('.candidate-form,.staff-lead-card,.portal-mode-form,.staff-role-editor,.rc-editor-footer')).toHaveCount(0);
     }
-    for (const endpoint of ['candidates','portal-mode','leads','staffing-requests','partner-applications','registration-content/RU','staff-access/users']) {
+    for (const endpoint of ['candidates','portal-mode','leads','staffing-requests','partner-applications','registration-content/RU','partner-email-settings','staff-access/users']) {
       const response = await deniedContext.request.get('/api/v1/admin/'+endpoint);
       expect([401,403],endpoint).toContain(response.status());
     }

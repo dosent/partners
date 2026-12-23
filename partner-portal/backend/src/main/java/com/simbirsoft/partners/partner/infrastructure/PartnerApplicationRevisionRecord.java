@@ -81,7 +81,7 @@ public class PartnerApplicationRevisionRecord {
         return List.copyOf(consents);
     }
 
-    PartnerApplicationRevision toDomain(RegistrationDataProtector protector) {
+    public PartnerApplicationRevision toDomain(RegistrationDataProtector protector) {
         var offer = consents.stream().filter(consent -> consent.getConsentType() == ConsentType.OFFER)
                 .findFirst().orElseThrow(() -> new IllegalStateException("Offer acceptance is missing"));
         var privacy = consents.stream()

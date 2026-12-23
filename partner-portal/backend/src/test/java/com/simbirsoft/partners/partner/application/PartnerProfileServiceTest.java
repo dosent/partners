@@ -131,7 +131,7 @@ class PartnerProfileServiceTest {
         var source = new TrackingProfileSource();
         source.registration = Optional.of(registration("Одобренное имя"));
         var audit = new TrackingProfileChangeAudit();
-        var service = new PartnerProfileService(store, source, testProtector(), audit);
+        var service = new PartnerProfileService(store, source, testProtector(), audit, ignored -> { });
 
         var updated = service.updateCurrent(new PartnerPrincipal("YANDEX", "owner-1"),
                 new PartnerProfileService.ProfileUpdate("Изменённое имя", "new@example.test", "+79990000000",
@@ -158,7 +158,7 @@ class PartnerProfileServiceTest {
         var source = new TrackingProfileSource();
         source.registration = Optional.of(registration("Чужое имя"));
         var audit = new TrackingProfileChangeAudit();
-        var service = new PartnerProfileService(store, source, testProtector(), audit);
+        var service = new PartnerProfileService(store, source, testProtector(), audit, ignored -> { });
 
         assertThatThrownBy(() -> service.updateCurrent(new PartnerPrincipal("YANDEX", "owner-2"),
                 new PartnerProfileService.ProfileUpdate("Попытка смены", "x@example.test", "+70000000000",
@@ -185,7 +185,7 @@ class PartnerProfileServiceTest {
     }
 
     private static PartnerProfileService service(InMemoryProfileStore store, ApprovedPartnerProfileSource source) {
-        return new PartnerProfileService(store, source, testProtector(), (id, provider, subject, fields, time) -> { });
+        return new PartnerProfileService(store, source, testProtector(), (id, provider, subject, fields, time) -> { }, ignored -> { });
     }
 
     private static PartnerProfileContactsProtector testProtector() {
@@ -212,6 +212,11 @@ class PartnerProfileServiceTest {
         public Optional<PartnerProfile> findByIdentity(String provider, String subject) {
             lastLookup = provider + ":" + subject;
             return Optional.ofNullable(byIdentity.get(lastLookup));
+        }
+
+        @Override
+        public Optional<PartnerProfile> findById(UUID id) {
+            return byIdentity.values().stream().filter(profile -> profile.id().equals(id)).findFirst();
         }
 
         @Override

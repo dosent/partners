@@ -14,7 +14,7 @@ class PartnerApiKeyServiceTest {
     @Test
     void createsOneTimeHighEntropySecretAndPersistsOnlyItsHash() {
         var store = new InMemoryStore();
-        var service = new PartnerApiKeyService(store);
+        var service = new PartnerApiKeyService(store, ignored -> { });
         var created = service.create(new PartnerPrincipal("yandex", "partner-1"), "CRM");
 
         assertThat(created.secret()).matches("ppk_[0-9a-f-]{36}_[A-Za-z0-9_-]{43}");
@@ -27,7 +27,7 @@ class PartnerApiKeyServiceTest {
     @Test
     void listAndRevokeAreOwnerScopedAndRevokedKeysCannotAuthenticate() {
         var store = new InMemoryStore();
-        var service = new PartnerApiKeyService(store);
+        var service = new PartnerApiKeyService(store, ignored -> { });
         var first = new PartnerPrincipal("yandex", "partner-1");
         var other = new PartnerPrincipal("yandex", "partner-2");
         var key = service.create(first, "CRM");
@@ -43,7 +43,7 @@ class PartnerApiKeyServiceTest {
     @Test
     void authenticationDoesNotRestoreKeyRevokedAfterInitialRead() {
         var store = new RevokingDuringTouchStore();
-        var service = new PartnerApiKeyService(store);
+        var service = new PartnerApiKeyService(store, ignored -> { });
         var key = service.create(new PartnerPrincipal("yandex", "partner-1"), "CRM");
 
         assertThat(service.authenticate(key.secret())).isEmpty();

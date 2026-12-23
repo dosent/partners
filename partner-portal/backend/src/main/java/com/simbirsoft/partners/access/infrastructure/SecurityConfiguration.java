@@ -68,6 +68,8 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/v1/admin/staff-access/**").hasAuthority("staff.access.manage")
                         .requestMatchers(PortalModeController.ADMIN_PATH)
                         .hasAuthority(StaffPermission.PORTAL_MODE_MANAGE.value())
+                        .requestMatchers("/api/v1/admin/partner-email-settings")
+                        .hasAuthority(StaffPermission.PARTNER_EMAIL_MANAGE.value())
                         .anyRequest().authenticated())
                 .addFilterBefore(new StaffAccessRefreshFilter(staffAccess, objectMapper), AuthorizationFilter.class)
                 .addFilterBefore(new PartnerApiKeyAuthenticationFilter(partnerApiKeyService, objectMapper), CsrfFilter.class)

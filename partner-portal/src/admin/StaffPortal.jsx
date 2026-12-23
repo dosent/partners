@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CaretDown } from '@phosphor-icons/react';
 import { getStaffSession, logoutStaff } from '../api/staffAccessApi';
+import { PartnerEmailSettingsPage } from './PartnerEmailSettingsPage';
 import { PortalSettingsPage } from './PortalSettingsPage';
 import { RegistrationContentPage } from './RegistrationContentPage';
 import { StaffAccessPendingPage } from './StaffAccessPendingPage';
@@ -27,6 +28,7 @@ const sectionGroups = [
     sections: [
       { path: '/staff/registration-content', label: 'Тексты регистрации', permission: 'localization.manage', Page: RegistrationContentPage },
       { path: '/staff/settings', label: 'Настройки портала', permission: 'portal.mode.manage', Page: PortalSettingsPage },
+      { path: '/staff/email-notifications', label: 'Почтовые уведомления', permission: 'partner.email.manage', Page: PartnerEmailSettingsPage },
       { path: '/staff/access/roles', label: 'Управление доступом', permission: 'staff.access.manage', Page: StaffRoleManagementPage },
     ],
   },

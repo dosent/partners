@@ -225,3 +225,6 @@ databaseChangeLog:
   - include:
       file: 019-staffing-delivery.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 020-partner-email-notifications.yaml
+      relativeToChangelogFile: true

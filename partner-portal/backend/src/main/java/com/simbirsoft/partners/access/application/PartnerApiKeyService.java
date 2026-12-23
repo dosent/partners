@@ -1,5 +1,8 @@
 package com.simbirsoft.partners.access.application;
 
+import com.simbirsoft.partners.notification.application.PartnerEmailEvent;
+import org.springframework.context.ApplicationEventPublisher;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -16,7 +19,12 @@ public class PartnerApiKeyService {
     private final PartnerApiKeyStore store;
     private final SecureRandom random = new SecureRandom();
 
-    public PartnerApiKeyService(PartnerApiKeyStore store) { this.store = store; }
+    private final ApplicationEventPublisher events;
+
+    public PartnerApiKeyService(PartnerApiKeyStore store, ApplicationEventPublisher events) {
+        this.store = store;
+        this.events = events;
+    }
 
     @Transactional
     public CreatedKey create(PartnerPrincipal owner, String name) {
@@ -30,6 +38,7 @@ public class PartnerApiKeyService {
         Instant now = Instant.now();
         store.save(new PartnerApiKeyStore.Credential(id, owner.provider(), owner.subject(), normalizedName,
                 "ppk_" + id, hash(secret), now, null, null));
+        events.publishEvent(PartnerEmailEvent.identity("API_KEY_CREATED", id, owner.provider(), owner.subject()));
         return new CreatedKey(id, normalizedName, "ppk_" + id, secret, now);
     }
 
@@ -42,9 +51,12 @@ public class PartnerApiKeyService {
     public void revoke(PartnerPrincipal owner, UUID keyId) {
         var current = store.findById(keyId).filter(value -> value.provider().equals(owner.provider())
                 && value.subject().equals(owner.subject())).orElseThrow(() -> new IllegalArgumentException("Key not found"));
-        if (current.revokedAt() == null) store.update(new PartnerApiKeyStore.Credential(current.id(), current.provider(),
-                current.subject(), current.name(), current.prefix(), current.secretHash(), current.createdAt(),
-                current.lastUsedAt(), Instant.now()));
+        if (current.revokedAt() == null) {
+            store.update(new PartnerApiKeyStore.Credential(current.id(), current.provider(), current.subject(),
+                    current.name(), current.prefix(), current.secretHash(), current.createdAt(),
+                    current.lastUsedAt(), Instant.now()));
+            events.publishEvent(PartnerEmailEvent.identity("API_KEY_REVOKED", keyId, owner.provider(), owner.subject()));
+        }
     }
 
     @Transactional

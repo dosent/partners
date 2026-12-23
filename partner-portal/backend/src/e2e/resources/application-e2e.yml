@@ -1,4 +1,6 @@
 partners:
+  notifications:
+    portal-url: https://partners.example.test
   auth:
     ldap:
       enabled: false

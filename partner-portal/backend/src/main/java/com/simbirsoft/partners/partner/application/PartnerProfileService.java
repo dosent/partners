@@ -1,5 +1,8 @@
 package com.simbirsoft.partners.partner.application;
 
+import com.simbirsoft.partners.notification.application.PartnerEmailEvent;
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.simbirsoft.partners.access.application.PartnerPrincipal;
 import com.simbirsoft.partners.audit.application.PartnerProfileChangeAudit;
 import com.simbirsoft.partners.partner.domain.PartnerApplication;
@@ -23,13 +26,15 @@ public class PartnerProfileService {
     private final ApprovedPartnerProfileSource approvedSource;
     private final PartnerProfileContactsProtector contactsProtector;
     private final PartnerProfileChangeAudit changeAudit;
+    private final ApplicationEventPublisher events;
 
     public PartnerProfileService(PartnerProfileStore profiles, ApprovedPartnerProfileSource approvedSource,
-            PartnerProfileContactsProtector contactsProtector, PartnerProfileChangeAudit changeAudit) {
+            PartnerProfileContactsProtector contactsProtector, PartnerProfileChangeAudit changeAudit, ApplicationEventPublisher events) {
         this.profiles = profiles;
         this.approvedSource = approvedSource;
         this.contactsProtector = contactsProtector;
         this.changeAudit = changeAudit;
+        this.events = events;
     }
 
     @Transactional
@@ -92,6 +97,11 @@ public class PartnerProfileService {
         PartnerProfile saved = profiles.save(profile.withSettings(contactsProtector.protect(nextContacts),
                 update.locale(), update.emailNotificationsEnabled(), update.inAppNotificationsEnabled(), changedAt));
         changeAudit.record(saved.id(), owner.provider(), owner.subject(), changedFields, changedAt);
+        if (profile.emailNotificationsEnabled() && changedFields.contains("email")) {
+            var previousAddress = new PartnerProfileContactsProtector.ProfileContacts("", currentContacts.email(), "");
+            events.publishEvent(PartnerEmailEvent.contact(saved.id(), changedAt.toString(),
+                    contactsProtector.protect(previousAddress), profile.locale()));
+        }
         return details(saved, registration);
     }
 

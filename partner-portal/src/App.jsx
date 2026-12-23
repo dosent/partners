@@ -53,8 +53,14 @@ function PartnerApp(){
  </div>
 }
 
+const emailSections = new Set(['leads', 'vacancies', 'profile', 'apiKeys']);
+
 function ApprovedPartnerPortal(){
- const [section,setSection]=useState('overview');
+ const [section,setSection]=useState(() => {
+  const section = new URLSearchParams(window.location.search).get('section') ?? sessionStorage.getItem('partnerEmailSection');
+  return emailSections.has(section) ? section : 'overview';
+ });
+ useEffect(() => { sessionStorage.removeItem('partnerEmailSection'); }, []);
  const [content,setContent]=useState(null);
  const [contentError,setContentError]=useState(false);
  const [contentFallback,setContentFallback]=useState(false);
@@ -122,7 +128,14 @@ function PartnerPortalEntry({landingRoute=false}){
  if(access==='checking')return <div className="registration-state" role="status" aria-busy="true"/>;
  if(accessError)return <section className="registration-state" role="alert"><p>Не удалось проверить статус заявки.</p><button className="secondary" onClick={()=>window.location.reload()}>Повторить</button></section>;
  if(access==='approved')return <ApprovedPartnerPortal/>;
- if(landingRoute&&!hasPartnerSession)return <PublicLandingPage onRegister={()=>window.location.assign('/registration')} onLogin={()=>window.location.assign('/registration')}/>;
+ if(landingRoute&&!hasPartnerSession){
+  const openRegistration=()=>{
+   const section = new URLSearchParams(window.location.search).get('section');
+   if (emailSections.has(section)) sessionStorage.setItem('partnerEmailSection',section);
+   window.location.assign('/registration');
+  };
+  return <PublicLandingPage onRegister={openRegistration} onLogin={openRegistration}/>;
+ }
  return <PartnerRegistrationPage/>;
 }
 

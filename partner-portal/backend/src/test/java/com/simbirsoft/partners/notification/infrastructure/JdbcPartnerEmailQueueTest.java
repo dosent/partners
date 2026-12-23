@@ -1,0 +1,102 @@
+package com.simbirsoft.partners.notification.infrastructure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import com.simbirsoft.partners.notification.application.PartnerEmailEvent;
+import com.simbirsoft.partners.notification.application.PartnerEmailQueue;
+import com.simbirsoft.partners.notification.application.PartnerEmailQueue.Settings;
+import com.simbirsoft.partners.notification.application.PartnerEmailQueue.State;
+import com.simbirsoft.partners.shared.persistence.QueryHelper;
+import java.time.Duration;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
+import org.springframework.boot.test.autoconfigure.jdbc.JdbcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@JdbcTest
+@Testcontainers
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({JdbcPartnerEmailQueue.class, QueryHelper.class})
+class JdbcPartnerEmailQueueTest {
+    @Container static final PostgreSQLContainer<?> DATABASE = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", DATABASE::getJdbcUrl);
+        registry.add("spring.datasource.username", DATABASE::getUsername);
+        registry.add("spring.datasource.password", DATABASE::getPassword);
+    }
+
+    @Autowired PartnerEmailQueue queue;
+    @Autowired JdbcTemplate jdbc;
+
+    @Test
+    void settingsVersionAndOwnerReferenceAreStoredWithoutDuplicateDelivery() {
+        var owner = UUID.randomUUID();
+        var event = PartnerEmailEvent.profile("LEAD_WON", UUID.randomUUID(), "", owner);
+        queue.enqueue(event);
+        assertThat(queue.counts()).isEmpty();
+        var enabled = enable(100, 500);
+        assertThat(queue.update(enabled)).isFalse();
+
+        queue.enqueue(event);
+        queue.enqueue(event);
+        assertThat(queue.counts()).containsEntry(State.QUEUED, 1L);
+        var claim = queue.claim().orElseThrow();
+        assertThat(claim.event().profileId()).isEqualTo(owner);
+        assertThat(queue.reserve(claim)).isPresent();
+        queue.finish(claim, State.ACCEPTED, "ACCEPTED", true, Duration.ZERO);
+        assertThat(queue.claim()).isEmpty();
+        assertThat(queue.counts()).containsEntry(State.ACCEPTED, 1L);
+    }
+
+    @Test
+    void rollingQuotaAndRetryAfterPreventNewClaimsWithoutDroppingMail() {
+        enable(1, 2);
+        queue.enqueue(PartnerEmailEvent.profile("LEAD_CREATED", UUID.randomUUID(), "", UUID.randomUUID()));
+        queue.enqueue(PartnerEmailEvent.profile("LEAD_CREATED", UUID.randomUUID(), "", UUID.randomUUID()));
+
+        var first = queue.claim().orElseThrow();
+        assertThat(queue.reserve(first)).isPresent();
+        queue.rateLimited(first, Duration.ofMinutes(2));
+        assertThat(queue.claim()).isEmpty();
+
+        jdbc.update("UPDATE partner_email_settings SET provider_paused_until = now() WHERE id = 1");
+        assertThat(queue.claim()).isEmpty();
+        jdbc.update("UPDATE partner_email_attempt SET started_at = now() - interval '61 minutes'");
+        var second = queue.claim().orElseThrow();
+        assertThat(second.id()).isNotEqualTo(first.id());
+        assertThat(queue.reserve(second)).isPresent();
+        queue.finish(second, State.UNCERTAIN, "UNCERTAIN", true, Duration.ZERO);
+        assertThat(queue.counts()).containsEntry(State.QUEUED, 1L).containsEntry(State.UNCERTAIN, 1L);
+        assertThat(queue.claim()).isEmpty();
+    }
+
+    @Test
+    void staleWorkerIsQuarantinedAndDisabledQueueKeepsPendingRows() {
+        enable(100, 500);
+        queue.enqueue(PartnerEmailEvent.profile("LEAD_CREATED", UUID.randomUUID(), "", UUID.randomUUID()));
+        queue.enqueue(PartnerEmailEvent.profile("LEAD_CREATED", UUID.randomUUID(), "", UUID.randomUUID()));
+        var claim = queue.claim().orElseThrow();
+        var settings = queue.settings();
+        queue.update(new Settings(false, settings.senderEmail(), settings.senderName(), 100, 500, settings.version()));
+        assertThat(queue.reserve(claim)).isEmpty();
+        jdbc.update("UPDATE partner_email_outbox SET due_at = now() WHERE id = ?", claim.id());
+        assertThat(queue.claim()).isEmpty();
+        queue.finish(claim, State.ACCEPTED, "ACCEPTED", true, Duration.ZERO);
+        assertThat(queue.counts()).containsEntry(State.UNCERTAIN, 1L).containsEntry(State.QUEUED, 1L);
+    }
+
+    private Settings enable(int hourly, int daily) {
+        var settings = new Settings(true, "from@example.test", "Test", hourly, daily, queue.settings().version());
+        assertThat(queue.update(settings)).isTrue();
+        return settings;
+    }
+}
