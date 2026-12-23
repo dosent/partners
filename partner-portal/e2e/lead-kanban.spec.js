@@ -464,8 +464,14 @@ test('assigned Resource Manager links a catalog candidate and completes selectio
     await expect(partnerCard).toContainText('Идёт подбор');
     await expect(partnerCard.getByRole('region', { name: 'Резюме кандидатов' })).toHaveCount(0);
 
-    const outgoing = syntheticCandidateCv('Резюме для партнёра.pdf');
-    await nextPanel.getByLabel(/CV для партнёра/).setInputFiles(outgoing);
+    const outgoing = replacement;
+    const profileAfterAttach = await (await second.request.get(`${candidatesPath}/${candidate.id}`)).json();
+    const updateAfterAttach = await second.request.put(`${candidatesPath}/${candidate.id}/cv`, {
+      headers: await csrfHeaders(second.request),
+      multipart: { expectedVersion: String(profileAfterAttach.version), cv: syntheticCandidateCv('Текущая версия в каталоге.pdf') },
+    });
+    expect(updateAfterAttach.status()).toBe(200);
+    await nextPanel.getByRole('button', { name: 'Использовать прикреплённое CV' }).click();
     await expect(nextPanel.getByRole('link', { name: `CV для партнёра · ${outgoing.name}` })).toBeVisible();
     const draft = await (await second.request.get(linksPath)).json();
     const copyId = draft.items[0].partnerCopy.id;
