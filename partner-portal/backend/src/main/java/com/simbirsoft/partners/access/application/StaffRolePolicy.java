@@ -13,6 +13,7 @@ public final class StaffRolePolicy {
                 StaffPermission.PARTNER_APPLICATION_DECIDE, StaffPermission.LEAD_MANAGE));
         map.put(StaffRole.RESOURCE_MANAGER, EnumSet.of(StaffPermission.STAFFING_REQUEST_MANAGE,
                 StaffPermission.CANDIDATE_MANAGE));
+        map.put(StaffRole.PRESALE, EnumSet.of(StaffPermission.STAFFING_CV_SEND));
         map.put(StaffRole.FINANCE_CONTROLLER, EnumSet.of(StaffPermission.FINANCE_MANAGE));
         map.put(StaffRole.SYSTEM_ADMIN, EnumSet.of(StaffPermission.STAFF_ACCESS_MANAGE,
                 StaffPermission.PARTNER_APPLICATION_READ, StaffPermission.PARTNER_APPLICATION_DECIDE,

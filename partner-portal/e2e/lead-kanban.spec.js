@@ -285,11 +285,13 @@ test('staffing request assignment persists and enforces staff roles without part
   }
 });
 
-test('assigned Resource Manager links a catalog candidate, preserves the CV and completes the selection', async ({ browser }) => {
+test('assigned Resource Manager links a catalog candidate, preserves the CV and presale sends a separate partner CV', async ({ browser }) => {
   test.setTimeout(300_000);
   const admin = await browser.newContext({ baseURL: E2E_BASE_URL });
   const first = await browser.newContext({ baseURL: E2E_BASE_URL });
   const second = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const presaleContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  let otherPartner;
   let approvedPartner;
   try {
     const adminPage = await admin.newPage();
@@ -299,6 +301,8 @@ test('assigned Resource Manager links a catalog candidate, preserves the CV and 
     const secondManager = uniqueFixtureId();
     await replaceStaffRoles(admin.request, firstManager, ['RESOURCE_MANAGER']);
     await replaceStaffRoles(admin.request, secondManager, ['RESOURCE_MANAGER']);
+    const presale = uniqueFixtureId();
+    await replaceStaffRoles(admin.request, presale, ['PRESALE']);
 
     const partner = syntheticPartnerData();
     approvedPartner = await registerAndApprovePartner(browser, adminPage, partner);
@@ -355,6 +359,9 @@ test('assigned Resource Manager links a catalog candidate, preserves the CV and 
     await assignee.selectOption(firstManager);
     await row.getByRole('button', { name: 'Сохранить назначение' }).click();
     await expect(row).toContainText(`Ответственный: ${firstManager}`);
+    const inProgress = await partnerRequest.get(staffingPath);
+    expect((await inProgress.json()).items.find(item => item.id === staffing.id))
+      .toMatchObject({ progress: 'IN_SELECTION' });
     await openCandidates.click();
     const panel = page.getByRole('region', { name: 'Кандидаты', exact: true });
     await expect(panel.getByRole('button', { name: 'Завершить подбор' })).toBeDisabled();
@@ -450,8 +457,57 @@ test('assigned Resource Manager links a catalog candidate, preserves the CV and 
     await expect(nextPanel.getByRole('searchbox')).toHaveCount(0);
     const completed = await second.request.get(linksPath);
     expect(await completed.json()).toMatchObject({ status: 'SELECTION_COMPLETED' });
+
+    const resumesPath = `${staffingPath}/${staffing.id}/candidate-resumes`;
+    const deliveryPath = `/api/v1/admin/staffing-deliveries/${staffing.id}`;
+    expect((await second.request.get(deliveryPath)).status()).toBe(403);
+    expect(await (await partnerRequest.get(resumesPath)).json()).toEqual([]);
+    const partnerPage = approvedPartner.page;
+    await partnerPage.getByRole('navigation', { name: 'Партнёрский портал' })
+      .getByRole('button', { name: 'Заявки на специалистов' }).click();
+    const partnerCard = partnerPage.getByRole('article').filter({ hasText: title });
+    await expect(partnerCard).toContainText('Подбор завершён');
+    await expect(partnerCard.getByRole('region', { name: 'Резюме кандидатов' })).toHaveCount(0);
+
+    const presalePage = await presaleContext.newPage();
+    await loginAsStaff(presalePage, presale);
+    await presalePage.getByRole('button', { name: 'Отправка резюме' }).click();
+    await requestRow(presalePage).getByRole('button', { name: 'Резюме', exact: true }).click();
+    const deliveryPanel = presalePage.getByRole('region', { name: 'Резюме для отправки' });
+    await expect(deliveryPanel.getByRole('button', { name: 'Отправить резюме партнёру' })).toBeDisabled();
+    const outgoing = syntheticCandidateCv('Резюме для партнёра.pdf');
+    await deliveryPanel.getByLabel('Партнёрская копия').setInputFiles(outgoing);
+    await expect(deliveryPanel.getByRole('link', { name: outgoing.name, exact: true })).toBeVisible();
+    const draft = await (await presaleContext.request.get(deliveryPath)).json();
+    const downloadPath = `${resumesPath}/${draft.copies[0].id}`;
+    expect((await partnerRequest.get(downloadPath)).status()).toBe(404);
+
+    await deliveryPanel.getByRole('button', { name: 'Отправить резюме партнёру' }).click();
+    await deliveryPanel.getByRole('button', { name: 'Подтвердить отправку' }).click();
+    await expect(requestRow(presalePage)).toContainText('Резюме отправлены');
+    const replay = await presaleContext.request.post(`${deliveryPath}/send`, {
+      headers: await csrfHeaders(presaleContext.request), data: { expectedVersion: draft.version },
+    });
+    expect(replay.status()).toBe(409);
+
+    await partnerPage.getByRole('button', { name: 'Обновить список' }).click();
+    await expect(partnerCard).toContainText('Резюме отправлены');
+    const publicFiles = partnerCard.getByRole('region', { name: 'Резюме кандидатов' });
+    await expect(publicFiles.getByText(outgoing.name, { exact: true })).toBeVisible();
+    for (const width of [1024, 1280, 1440, 1920]) {
+      await partnerPage.setViewportSize({ width, height: 900 });
+      await expectDesktopLayout(partnerPage, 'Создать заявку');
+    }
+    const downloadReadyForPartner = partnerPage.waitForEvent('download');
+    await publicFiles.getByRole('link', { name: `Скачать ${outgoing.name}` }).click();
+    const partnerDownload = await downloadReadyForPartner;
+    expect(partnerDownload.suggestedFilename()).toBe(outgoing.name);
+    expect(await readFile(await partnerDownload.path())).toEqual(outgoing.buffer);
+    expect(await (await partnerRequest.get(resumesPath)).json()).toEqual([{ id: draft.copies[0].id, fileName: outgoing.name }]);
+    otherPartner = await registerAndApprovePartner(browser, adminPage, syntheticPartnerData());
+    expect([403, 404]).toContain((await otherPartner.context.request.get(downloadPath)).status());
   } finally {
-    await Promise.allSettled([approvedPartner?.context.close(), first.close(), second.close(), admin.close()]);
+    await Promise.allSettled([approvedPartner?.context.close(), first.close(), second.close(), presaleContext.close(), otherPartner?.context.close(), admin.close()]);
   }
 });
 

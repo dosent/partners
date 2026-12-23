@@ -41,3 +41,9 @@ export async function uploadPartnerStaffingAttachment(id, kind, file) {
     method: 'POST', credentials: 'include', headers: csrf, body,
   }));
 }
+
+export const candidateResumesUrl = id => `${API}/${encodeURIComponent(id)}/candidate-resumes`;
+
+export async function getCandidateResumes(id, signal) {
+  return decode(await fetch(candidateResumesUrl(id), { credentials: 'include', signal }));
+}

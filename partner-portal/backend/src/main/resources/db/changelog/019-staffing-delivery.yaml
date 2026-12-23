@@ -1,0 +1,29 @@
+databaseChangeLog:
+  - changeSet:
+      id: 019-staffing-delivery
+      author: partner-portal
+      changes:
+        - createTable:
+            tableName: staffing_delivery_copy
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true, nullable: false } }
+              - column:
+                  name: request_id
+                  type: uuid
+                  constraints: { nullable: false, foreignKeyName: fk_delivery_copy_request, references: 'staffing_request(id)' }
+              - column:
+                  name: link_id
+                  type: uuid
+                  constraints: { nullable: false, foreignKeyName: fk_delivery_copy_link, references: 'staffing_request_candidate(id)' }
+              - column: { name: file_name, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: content_type, type: varchar(120), constraints: { nullable: false } }
+              - column: { name: object_key, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: size_bytes, type: bigint, constraints: { nullable: false } }
+              - column: { name: checksum, type: varchar(64), constraints: { nullable: false } }
+              - column: { name: checked_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: sent_by, type: varchar(255) }
+              - column: { name: sent_at, type: timestamp with time zone }
+        - addUniqueConstraint:
+            tableName: staffing_delivery_copy
+            columnNames: request_id, link_id
+            constraintName: uq_staffing_delivery_copy_link
