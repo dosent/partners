@@ -130,7 +130,7 @@ test('staff approval makes the partner portal available without demo data', asyn
     await expect(page.getByRole('heading', { name: 'Ручная проверка' })).toBeVisible();
     const applicationId = await findSubmittedApplicationId(staffContext.request, previousIds);
 
-    await staffPage.getByRole('button', { name: 'Модерация заявок' }).click();
+    await staffPage.getByRole('link', { name: 'Заявки партнёров' }).click();
     await expect(staffPage).toHaveURL('/staff/moderation');
     await openApplicationForDecision(staffPage, applicationId);
     await staffPage.getByRole('button', { name: 'Одобрить' }).click();
@@ -497,7 +497,7 @@ test('partner can resubmit after requested changes', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Ручная проверка' })).toBeVisible();
     const applicationId = await findSubmittedApplicationId(staffContext.request, previousIds);
 
-    await staffPage.getByRole('button', { name: 'Модерация заявок' }).click();
+    await staffPage.getByRole('link', { name: 'Заявки партнёров' }).click();
     await openApplicationForDecision(staffPage, applicationId);
     const reason = `Просим уточнить тестовый регион ${partner.id.slice(-8)}.`;
     await staffPage.getByLabel('Причина для отказа или запроса изменений').fill(reason);
@@ -577,6 +577,76 @@ test('partner registration form marks type-specific business fields as required'
     expectConsentMatchesPublished(detail.currentRevision, published, 'SOLE_PROPRIETOR');
 
   } finally {
+    await staffContext.close();
+  }
+});
+
+test('system administrator enables SMTP.BZ and registration queues one email per successful transition', async ({ page }) => {
+  const { staffContext, staffPage } = await prepareIsolatedStaffAccess(page);
+  const settingsPath = '/api/v1/admin/partner-email-settings';
+  const partner = syntheticPartnerData();
+  const staffRequest = staffContext.request;
+  const settingsBefore = await requestJson(staffRequest, settingsPath);
+  try {
+    await ensurePublishedTestContent(staffRequest);
+    const csrf = await requestJson(staffRequest, '/api/v1/auth/csrf');
+    const headers = { [csrf.headerName]: csrf.token };
+    const state = await requestJson(staffRequest, '/api/v1/admin/registration-content/ru');
+    const fixture = registrationContentFixture();
+    fixture.strings['notifications.email.link'] = 'Открыть портал (тестовый шаблон)';
+    for (const event of ['registration_submitted', 'registration_approved']) {
+      fixture.strings[`notifications.email.${event}.subject`] = `E2E ${event}`;
+      fixture.strings[`notifications.email.${event}.body`] = 'Тестовое событие регистрации';
+    }
+    const draftResponse = await staffRequest.put('/api/v1/admin/registration-content/ru/draft', {
+      headers, data: { expectedDraftVersion: state.draftVersion, ...fixture },
+    });
+    expect(draftResponse.ok()).toBe(true);
+    const draft = await draftResponse.json();
+    expect((await staffRequest.post('/api/v1/admin/registration-content/ru/publish', {
+      headers, data: { expectedDraftVersion: draft.draftVersion },
+    })).ok()).toBe(true);
+
+    const nav = staffPage.getByRole('navigation', { name: 'Разделы кабинета' });
+    const item = nav.getByRole('link', { name: 'Почтовые уведомления' });
+    await item.click();
+    await expect(item).toHaveAttribute('aria-current', 'page');
+    await expect(staffPage.getByRole('heading', { name: 'Почтовые уведомления' })).toBeVisible();
+    await staffPage.getByLabel('Email отправителя').fill('notifications@example.test');
+    await staffPage.getByLabel('Имя отправителя').fill('Тестовый портал');
+    await staffPage.getByLabel('Включить отправку писем').check();
+    await staffPage.getByRole('button', { name: 'Сохранить настройки' }).click();
+    await expect(staffPage.getByRole('status')).toHaveText('Настройки сохранены.');
+    await expect(staffPage.getByLabel('Включить отправку писем')).toBeChecked();
+    const previousIds = await manualReviewIds(staffRequest);
+
+    await beginPartnerRegistration(page, partner);
+    expect((await page.request.get(settingsPath)).status()).toBe(403);
+    await submitIndividualApplication(page, partner);
+    await expect(page.getByRole('heading', { name: 'Ручная проверка' })).toBeVisible();
+    const id = await findSubmittedApplicationId(staffRequest, previousIds);
+    const acceptedBefore = settingsBefore.counts.ACCEPTED ?? 0;
+    await expect.poll(async () => (await requestJson(staffRequest, settingsPath)).counts.ACCEPTED).toBe(acceptedBefore + 1);
+
+    await nav.getByRole('link', { name: 'Заявки партнёров' }).click();
+    await openApplicationForDecision(staffPage, id);
+    await staffPage.getByRole('button', { name: 'Одобрить' }).click();
+    await expect(staffPage.getByRole('status')).toContainText('Решение сохранено');
+    await expect.poll(async () => (await requestJson(staffRequest, settingsPath)).counts.ACCEPTED).toBe(acceptedBefore + 2);
+    expect((await staffRequest.post(`/api/v1/admin/partner-applications/${id}/approve`, {
+      headers, data: {},
+    })).status()).toBe(409);
+    expect((await requestJson(staffRequest, settingsPath)).counts.ACCEPTED).toBe(acceptedBefore + 2);
+    await page.goto('/?section=leads');
+    await expect(page.getByRole('button', { name: 'Мои лиды', exact: true })).toHaveAttribute('aria-current', 'page');
+  } finally {
+    const current = await requestJson(staffRequest, settingsPath);
+    const csrf = await requestJson(staffRequest, '/api/v1/auth/csrf');
+    const { enabled, senderEmail, senderName, hourlyLimit, dailyLimit } = settingsBefore;
+    await staffRequest.put(settingsPath, {
+      headers: { [csrf.headerName]: csrf.token },
+      data: { enabled, senderEmail, senderName, hourlyLimit, dailyLimit, expectedVersion: current.version },
+    });
     await staffContext.close();
   }
 });

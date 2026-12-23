@@ -40,6 +40,9 @@ springdoc:
   paths-to-match: /api/v1/**
 
 partners:
+  notifications:
+    smtp-bz-key: ${SMTP_BZ_API_KEY:}
+    portal-url: ${PARTNER_NOTIFICATIONS_PORTAL_URL:}
   documents:
     s3:
       endpoint: ${S3_ENDPOINT:http://object-storage:9000}

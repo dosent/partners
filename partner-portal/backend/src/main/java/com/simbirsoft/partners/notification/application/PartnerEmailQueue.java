@@ -1,0 +1,22 @@
+package com.simbirsoft.partners.notification.application;
+
+import java.time.Duration;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface PartnerEmailQueue {
+    enum State { QUEUED, SENDING, ACCEPTED, CONFIGURATION, SUPPRESSED, FAILED, UNCERTAIN }
+    record Settings(boolean enabled, String senderEmail, String senderName, int hourlyLimit, int dailyLimit, long version) {}
+    record Claim(UUID id, UUID attempt, PartnerEmailEvent event, int attempts) {}
+
+    Settings settings();
+    boolean update(Settings settings);
+    Map<State, Long> counts();
+    Optional<String> lastOutcome();
+    void enqueue(PartnerEmailEvent event);
+    Optional<Claim> claim();
+    Optional<Settings> reserve(Claim claim);
+    void finish(Claim claim, State state, String outcome, boolean attempted, Duration delay);
+    void rateLimited(Claim claim, Duration delay);
+}

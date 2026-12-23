@@ -6,7 +6,6 @@ import { STAFFING_CANDIDATE_EXTRA_COPY, STAFFING_CANDIDATE_TEXT_KEYS } from './s
 import { partnerProfileContentDefaults } from '../registration/partnerProfileContentDefaults.js';
 import { STAFFING_TEXT_KEYS, STAFFING_FALLBACK_COPY, STAFFING_DELIVERY_COPY } from '../partner/staffingRequestContent.js';
 import './RegistrationContentPage.css';
-import { StaffFrame } from './StaffLoginPage';
 
 const offerTypes = [
   { id: 'INDIVIDUAL', label: 'Физическое лицо' },
@@ -218,7 +217,7 @@ function normalizeDraft(value = {}, locale = 'ru') {
 }
 const unwrap = result => result?.data ?? result;
 
-export function RegistrationContentPage({ session, onBack, onLogout }) {
+export function RegistrationContentPage({ session }) {
   const [locale, setLocale] = useState('ru');
   const [state, setState] = useState(null);
   const [draft, setDraft] = useState(() => normalizeDraft({}, 'ru'));
@@ -369,10 +368,8 @@ export function RegistrationContentPage({ session, onBack, onLogout }) {
     finally { setBusy(false); }
   }
 
-  if (!canManage) return <StaffFrame workspace><div className="registration-content-shell"><section className="registration-content-card"><p className="registration-content-kicker">Администрирование</p><h1>Недостаточно прав</h1><p>Для управления локализованным контентом требуется разрешение localization.manage.</p><button type="button" className="rc-button rc-button-secondary" onClick={onBack}>Вернуться в кабинет</button></section></div></StaffFrame>;
-
-  return <StaffFrame workspace><div className="registration-content-shell">
-    <header className="registration-content-header"><div><p className="registration-content-kicker">Настройки портала</p><h1>Контент регистрации и кабинета</h1><p>Заполняйте и публикуйте содержимое отдельно для каждой локали.</p></div><div className="rc-header-actions"><button type="button" className="rc-button rc-button-secondary" onClick={onLogout}>Выйти</button></div></header>
+  return <div className="registration-content-shell">
+    <header className="registration-content-header"><div><p className="registration-content-kicker">Настройки портала</p><h1>Контент регистрации и кабинета</h1><p>Заполняйте и публикуйте содержимое отдельно для каждой локали.</p></div></header>
     <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={importJson}/>
     <div className="registration-content-toolbar">
       <label className="rc-locale-selector">Локаль контента<select value={locale} onChange={event => setLocale(event.target.value)} disabled={busy || Boolean(bundle)}><option value="ru">Русский (RU)</option><option value="kz">Қазақша (KZ)</option><option value="en">English (EN)</option></select></label>
@@ -396,8 +393,7 @@ export function RegistrationContentPage({ session, onBack, onLogout }) {
         <footer className="rc-editor-footer"><div className="rc-footer-meta">Черновик v{state?.draftVersion ?? 0}{state?.draftUpdatedBy && <span> · изменён {state.draftUpdatedBy}</span>}</div><div className="rc-actions"><button type="button" className="rc-button rc-button-secondary" onClick={() => exportJson('draft')} disabled={busy}><ArrowDown size={17}/>Экспорт JSON</button><button type="submit" className="rc-button rc-button-primary" disabled={busy}><FloppyDisk size={18}/>{busy ? 'Сохраняем…' : 'Сохранить черновик'}</button><button type="button" className="rc-button rc-button-publish" onClick={publish} disabled={busy}><UploadSimple size={18}/>{busy ? 'Обработка…' : 'Опубликовать'}</button></div></footer>
       </form>}
     </>}
-    <button type="button" className="rc-back-link" onClick={onBack}>← Вернуться в кабинет</button>
-  </div></StaffFrame>;
+  </div>;
 }
 
 function TranslationPreview({ bundle, busy, onCancel, onRefresh, onSave }) {

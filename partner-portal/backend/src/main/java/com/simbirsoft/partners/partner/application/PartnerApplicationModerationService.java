@@ -1,5 +1,8 @@
 package com.simbirsoft.partners.partner.application;
 
+import com.simbirsoft.partners.notification.application.PartnerEmailEvent;
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.simbirsoft.partners.access.application.StaffRole;
 import com.simbirsoft.partners.access.application.StaffRoleLookup;
 import com.simbirsoft.partners.partner.domain.PartnerApplication;
@@ -24,15 +27,17 @@ public class PartnerApplicationModerationService {
     private final RegistrationDataProtector protector;
     private final StaffRoleLookup staffRoles;
     private final PartnerProfileService partnerProfiles;
+    private final ApplicationEventPublisher events;
 
     public PartnerApplicationModerationService(PartnerApplicationStore store,
             PartnerApplicationQueryRepository queries, RegistrationDataProtector protector,
-            StaffRoleLookup staffRoles, PartnerProfileService partnerProfiles) {
+            StaffRoleLookup staffRoles, PartnerProfileService partnerProfiles, ApplicationEventPublisher events) {
         this.store = store;
         this.queries = queries;
         this.protector = protector;
         this.staffRoles = staffRoles;
         this.partnerProfiles = partnerProfiles;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -87,6 +92,8 @@ public class PartnerApplicationModerationService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Application was already decided");
         }
         if (status == PartnerApplicationStatus.APPROVED) partnerProfiles.activate(decided);
+        events.publishEvent(PartnerEmailEvent.registration("REGISTRATION_" + status.name(), decided.id(),
+                decided.revisions().getLast().revisionNumber()));
         return decided;
     }
 

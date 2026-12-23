@@ -37,6 +37,6 @@ export function StaffLoginPage({ onAuthenticated }) {
   </section></StaffFrame>;
 }
 
-export function StaffFrame({ children, workspace = false }) {
-  return <div className="staff-app"><a className="staff-brand" href="/"><img src="/assets/logo.svg" alt="SimbirSoft"/><span>Партнёрский портал</span></a><main className={`staff-main${workspace ? " staff-workspace" : ""}`}>{children}</main><footer className="staff-footer">Корпоративный доступ SimbirSoft</footer></div>;
+export function StaffFrame({ children }) {
+  return <div className="staff-app"><a className="staff-brand" href="/"><img src="/assets/logo.svg" alt="SimbirSoft"/><span>Партнёрский портал</span></a><main className="staff-main">{children}</main><footer className="staff-footer">Корпоративный доступ SimbirSoft</footer></div>;
 }

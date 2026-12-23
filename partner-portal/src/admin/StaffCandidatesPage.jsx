@@ -5,18 +5,7 @@ import { createCandidate, downloadCandidateCv, getCandidate, getCandidates, repl
 import { createRequestId } from '../utils/requestId.js';
 import { CandidateForm, validCandidateFile } from './CandidateForm';
 import { candidateText } from './candidateContent.js';
-import { StaffFrame } from './StaffLoginPage';
 import './StaffCandidatesPage.css';
-
-export function CandidateNavigation({ onOpen }) {
-  const [title, setTitle] = useState('');
-  useEffect(() => {
-    let active = true;
-    getRegistrationContent('RU').then(content => { if (active) setTitle(content.strings?.['candidates.title'] || ''); }).catch(() => {});
-    return () => { active = false; };
-  }, []);
-  return title ? <button className="primary" onClick={onOpen}>{title}<ArrowRight size={18}/></button> : null;
-}
 
 function pendingKey(username) { return `candidate-create:${username}`; }
 function readPending(username) {
@@ -26,7 +15,7 @@ function readPending(username) {
   } catch { return null; }
 }
 
-export function StaffCandidatesPage({ session, onBack, onLogout }) {
+export function StaffCandidatesPage({ session }) {
   const canManage = (session.permissions ?? []).includes('candidate.manage');
   const [locale, setLocale] = useState('RU');
   const [content, setContent] = useState(null);
@@ -176,21 +165,18 @@ export function StaffCandidatesPage({ session, onBack, onLogout }) {
   const label = state => state === 'AVAILABLE' ? text.available : text.unavailable;
   function rate(value) { return `${value.amount} ${value.currency} ${text.perHour}`; }
 
-  if (contentLoading) return <StaffFrame workspace><div className="staff-candidates" role="status" aria-busy="true"/></StaffFrame>;
-  if (contentFailed || !text) return <StaffFrame workspace><section className="staff-card staff-state-card">
+  if (contentLoading) return <div className="staff-candidates" role="status" aria-busy="true"/>;
+  if (contentFailed || !text) return <section className="staff-card staff-state-card">
     <p role="alert">{content?.strings?.['portal.profile.errors.localeUnavailable'] || 'Для выбранного языка нет опубликованного содержимого.'}</p>
     <label className="candidate-locale">{content?.strings?.['portal.profile.locale.label'] || 'RU / KZ / EN'}<select value={locale} onChange={event => setLocale(event.target.value)}><option value="RU">RU</option><option value="KZ">KZ</option><option value="EN">EN</option></select></label>
-    <div className="candidate-actions"><button className="secondary" onClick={() => setContentAttempt(value => value + 1)}>{content?.strings?.['registration.actions.retry'] || 'Повторить'}</button>
-      <button className="secondary" onClick={onBack}>Вернуться в кабинет</button></div>
-  </section></StaffFrame>;
-  if (!canManage) return <StaffFrame workspace><section className="staff-card staff-state-card"><h1>{text.forbidden}</h1><button className="secondary" onClick={onBack}>{text.home}</button></section></StaffFrame>;
+    <div className="candidate-actions"><button className="secondary" onClick={() => setContentAttempt(value => value + 1)}>{content?.strings?.['registration.actions.retry'] || 'Повторить'}</button></div>
+  </section>;
 
-  return <StaffFrame workspace><section className="staff-candidates">
+  return <section className="staff-candidates">
     <header className="candidate-header"><h1>{view === 'create' ? text.create : view === 'edit' ? text.edit : text.title}</h1>
       <div className="candidate-actions">
         {view === 'list' && <button className="primary" onClick={newCandidate} disabled={busy}><Plus size={18}/>{text.create}</button>}
         <label className="candidate-locale">{text.locale}<select value={locale} disabled={view !== 'list' || busy} onChange={event => { setLocale(event.target.value); setPage(0); clearFeedback(); }}><option value="RU">RU</option><option value="KZ">KZ</option><option value="EN">EN</option></select></label>
-        <button className="secondary" onClick={onLogout} disabled={busy}>{text.logout}</button>
       </div>
     </header>
     {error && <p className="staff-error" role="alert">{error}</p>}
@@ -239,7 +225,6 @@ export function StaffCandidatesPage({ session, onBack, onLogout }) {
         <small>{text.fileHelp}</small><button className="secondary" type="submit" disabled={busy || !replacement}>{text.replace}</button>
       </form>
     </article>}
-    <footer className="candidate-footer">{view === 'details' && <button className="secondary" onClick={backToList} disabled={busy}>{text.back}</button>}
-      <button className="secondary" onClick={onBack} disabled={busy || uncertain}>{text.home}</button></footer>
-  </section></StaffFrame>;
+    {view === 'details' && <footer className="candidate-footer"><button className="secondary" onClick={backToList} disabled={busy}>{text.back}</button></footer>}
+  </section>;
 }

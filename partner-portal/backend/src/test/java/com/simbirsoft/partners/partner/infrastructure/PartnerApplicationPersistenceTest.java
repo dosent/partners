@@ -252,7 +252,7 @@ class PartnerApplicationPersistenceTest {
     private PartnerProfileService profileService(PartnerProfileStore profiles,
             ApprovedPartnerProfileSource source, RegistrationDataProtector protector) {
         return new PartnerProfileService(profiles, source, protector,
-                new JpaPartnerProfileChangeAudit(profileAuditRepository));
+                new JpaPartnerProfileChangeAudit(profileAuditRepository), ignored -> { });
     }
 
     @Test

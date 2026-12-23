@@ -1,15 +1,19 @@
 import { test, expect } from '@playwright/test';
 import { candidateTestCopy } from './staff-candidates-fixture.js';
-const sections = ['candidates','settings','leads','staffing-requests','moderation','registration-content','access/roles'];
+const sections = ['candidates','settings','leads','staffing-requests','moderation','registration-content','email-notifications','access/roles'];
 async function mockStaff(page, allowed = true) {
   const requests = [];
   await page.route('**/api/v1/**', route => {
     const path = new URL(route.request().url()).pathname;
     const json = (body, status = 200) => route.fulfill({ json: body, status });
-    if (path.endsWith('/auth/staff/session')) return json({ username: 'synthetic', accessState: 'ACTIVE', permissions: allowed ? ['candidate.manage','portal.mode.manage','lead.manage','staffing.request.manage','partner.application.read','localization.manage','staff.access.manage'] : [] });
+    if (path.endsWith('/auth/staff/session')) return json({ username: 'synthetic', accessState: 'ACTIVE', permissions: allowed ? ['candidate.manage','portal.mode.manage','lead.manage','staffing.request.manage','partner.application.read','localization.manage','partner.email.manage','staff.access.manage'] : [] });
     if (path.includes('/public/registration-content/')) return json({ strings: Object.fromEntries(Object.entries(candidateTestCopy).map(([k,v])=>['candidates.'+k,v])) });
     requests.push(path);
     if (path.endsWith('/admin/portal-mode')) return json({ mode:'PORTAL', version:1 });
+    if (path.endsWith('/admin/partner-email-settings')) return json({
+      enabled: false, senderEmail: '', senderName: '', hourlyLimit: 100, dailyLimit: 500,
+      version: 1, apiKeyConfigured: true, portalUrlConfigured: true, counts: {},
+    });
     if (path.endsWith('/roles')) return json({ roles:[] });
     if (path.includes('/registration-content/')) return json({ draft: { strings:{}, offers:{} }, draftVersion:1 });
     return json({ items:[], page:0, size:20, total:0, roles:[], users:[] });
@@ -24,6 +28,21 @@ for (const width of [390,1024,1280,1440,1920]) test(`staff sections retain commo
     await page.goto('/staff/'+section);
     const h1 = page.getByRole('heading', { level:1 });
     await expect(h1).toBeVisible();
+    if (section === 'email-notifications') {
+      const sender = page.getByLabel('Email отправителя');
+      const hourly = page.getByLabel('Лимит в час');
+      const save = page.getByRole('button', { name: 'Сохранить настройки' });
+      await expect(sender).toHaveValue('');
+      await sender.fill('notice@example.test');
+      await expect(hourly).toHaveValue('100');
+      await hourly.fill('25');
+      await expect(hourly).toHaveValue('25');
+      const [emailBounds, limitBounds, saveBounds] = await Promise.all(
+        [sender.boundingBox(), hourly.boundingBox(), save.boundingBox()],
+      );
+      expect(emailBounds.height).toBe(limitBounds.height);
+      expect(saveBounds.x + saveBounds.width).toBeLessThanOrEqual(width);
+    }
     const x = (await h1.boundingBox()).x;
     if (left === undefined) left = x;
     expect.soft(Math.abs(x-left), section).toBeLessThanOrEqual(1);

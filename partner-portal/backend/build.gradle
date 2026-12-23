@@ -71,14 +71,17 @@ tasks.register('verifyE2eArtifactIsolation') {
     description = 'Checks that e2e adapters appear only in the dedicated backend artifact.'
     dependsOn tasks.named('bootJar'), tasks.named('bootJarE2e')
     doLast {
-        def entry = 'BOOT-INF/classes/com/simbirsoft/partners/e2e/E2eAuthenticationConfiguration.class'
+        def e2eClasses = ['E2eAuthenticationConfiguration', 'E2ePartnerEmailConfiguration']
+                .collect { "BOOT-INF/classes/com/simbirsoft/partners/e2e/${it}.class" }
         def productionJar = tasks.named('bootJar').get().archiveFile.get().asFile
         def e2eJar = tasks.named('bootJarE2e').get().archiveFile.get().asFile
-        if (zipTree(productionJar).matching { include entry }.files) {
-            throw new GradleException("Production bootJar contains e2e authentication: ${productionJar}")
-        }
-        if (!zipTree(e2eJar).matching { include entry }.files) {
-            throw new GradleException("E2e bootJar lacks e2e authentication: ${e2eJar}")
+        e2eClasses.each { entry ->
+            if (zipTree(productionJar).matching { include entry }.files) {
+                throw new GradleException("Production bootJar contains test adapter: ${entry}")
+            }
+            if (!zipTree(e2eJar).matching { include entry }.files) {
+                throw new GradleException("E2e bootJar lacks test adapter: ${entry}")
+            }
         }
     }
 }

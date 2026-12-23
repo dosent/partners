@@ -10,6 +10,7 @@ public enum StaffPermission {
     FINANCE_MANAGE("finance.manage"),
     STAFF_ACCESS_MANAGE("staff.access.manage"),
     PORTAL_MODE_MANAGE("portal.mode.manage"),
+    PARTNER_EMAIL_MANAGE("partner.email.manage"),
     LOCALIZATION_MANAGE("localization.manage"),
     DIRECTORY_MANAGE("directory.manage");
 

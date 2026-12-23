@@ -1,5 +1,8 @@
 package com.simbirsoft.partners.lead.application;
 
+import com.simbirsoft.partners.notification.application.PartnerEmailEvent;
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.simbirsoft.partners.access.application.PartnerPrincipal;
 import com.simbirsoft.partners.access.application.StaffPrincipal;
 import com.simbirsoft.partners.lead.domain.Lead;
@@ -26,10 +29,12 @@ import org.springframework.web.server.ResponseStatusException;
 public class LeadService implements LeadPartnerContextLookup {
     private final LeadStore leads;
     private final LeadPartnerIdentity partners;
+    private final ApplicationEventPublisher events;
 
-    public LeadService(LeadStore leads, LeadPartnerIdentity partners) {
+    public LeadService(LeadStore leads, LeadPartnerIdentity partners, ApplicationEventPublisher events) {
         this.leads = leads;
         this.partners = partners;
+        this.events = events;
     }
 
     @Transactional
@@ -50,6 +55,7 @@ public class LeadService implements LeadPartnerContextLookup {
                 blankToNull(command.decisionMakerEmail()), command.description().trim(), LeadStatus.NEW, now, now);
         Lead saved = leads.save(lead);
         afterPersist.accept(saved);
+        events.publishEvent(PartnerEmailEvent.profile("LEAD_CREATED", saved.id(), "", saved.ownerProfileId()));
         return saved;
     }
 
@@ -91,7 +97,11 @@ public class LeadService implements LeadPartnerContextLookup {
         Lead current = leads.findAny(id).orElseThrow(() -> notFound());
         if (!current.status().canTransitionTo(nextStatus))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Lead status transition is not allowed");
-        return leads.changeStatus(id, current.status(), nextStatus, actor.username(), Instant.now());
+        Instant changedAt = Instant.now();
+        Lead updated = leads.changeStatus(id, current.status(), nextStatus, actor.username(), changedAt);
+        events.publishEvent(PartnerEmailEvent.profile("LEAD_" + nextStatus.name(), id,
+                changedAt.toString(), current.ownerProfileId()));
+        return updated;
     }
 
     @Transactional(readOnly = true)
@@ -114,8 +124,12 @@ public class LeadService implements LeadPartnerContextLookup {
         requireStaff(actor);
         if (body == null || body.isBlank() || body.trim().length() > 5000)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message is invalid");
-        if (leads.findAny(id).isEmpty()) throw notFound();
-        return leads.addStaffMessage(id, actor.username(), body.trim(), internal, Instant.now());
+        Lead lead = leads.findAny(id).orElseThrow(LeadService::notFound);
+        LeadMessage message = leads.addStaffMessage(id, actor.username(), body.trim(), internal, Instant.now());
+        if (!internal) {
+            events.publishEvent(PartnerEmailEvent.profile("LEAD_PUBLIC_REPLY", message.id(), "", lead.ownerProfileId()));
+        }
+        return message;
     }
 
     @Transactional(readOnly = true)

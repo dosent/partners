@@ -18,7 +18,7 @@ public final class StaffRolePolicy {
         map.put(StaffRole.SYSTEM_ADMIN, EnumSet.of(StaffPermission.STAFF_ACCESS_MANAGE,
                 StaffPermission.PARTNER_APPLICATION_READ, StaffPermission.PARTNER_APPLICATION_DECIDE,
                 StaffPermission.LOCALIZATION_MANAGE, StaffPermission.DIRECTORY_MANAGE, StaffPermission.LEAD_MANAGE,
-                StaffPermission.PORTAL_MODE_MANAGE));
+                StaffPermission.PORTAL_MODE_MANAGE, StaffPermission.PARTNER_EMAIL_MANAGE));
         MATRIX = Map.copyOf(map);
     }
     private StaffRolePolicy() {}

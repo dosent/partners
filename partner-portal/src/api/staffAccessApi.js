@@ -104,3 +104,17 @@ export async function updatePortalMode(mode, expectedVersion) {
     body: JSON.stringify({ mode, expectedVersion }),
   }));
 }
+
+const partnerEmailSettingsPath = `${API}/admin/partner-email-settings`;
+
+export async function getPartnerEmailSettings(signal) {
+  return decode(await fetch(partnerEmailSettingsPath, { credentials: 'include', cache: 'no-store', signal }));
+}
+
+export async function updatePartnerEmailSettings(settings) {
+  return decode(await fetch(partnerEmailSettingsPath, {
+    method: 'PUT', credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...await csrfHeaders() },
+    body: JSON.stringify(settings),
+  }));
+}

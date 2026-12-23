@@ -1,0 +1,42 @@
+databaseChangeLog:
+  - changeSet:
+      id: 020-partner-email-notifications
+      author: partners
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE partner_email_settings (
+                id smallint PRIMARY KEY CHECK (id = 1),
+                enabled boolean NOT NULL DEFAULT false,
+                sender_email varchar(254) NOT NULL DEFAULT '',
+                sender_name varchar(120) NOT NULL DEFAULT '',
+                hourly_limit integer NOT NULL DEFAULT 100 CHECK (hourly_limit > 0),
+                daily_limit integer NOT NULL DEFAULT 500 CHECK (daily_limit > 0),
+                version bigint NOT NULL DEFAULT 0,
+                provider_paused_until timestamptz NOT NULL DEFAULT '-infinity'
+              );
+              INSERT INTO partner_email_settings (id) VALUES (1);
+              CREATE TABLE partner_email_outbox (
+                id uuid PRIMARY KEY,
+                event_key varchar(255) NOT NULL UNIQUE,
+                event_type varchar(80) NOT NULL,
+                profile_id uuid,
+                application_id uuid,
+                application_revision integer,
+                owner_provider varchar(100),
+                owner_subject varchar(255),
+                previous_contact bytea,
+                locale varchar(8),
+                created_at timestamptz NOT NULL DEFAULT now(),
+                due_at timestamptz NOT NULL DEFAULT now(),
+                state varchar(32) NOT NULL DEFAULT 'QUEUED',
+                attempts integer NOT NULL DEFAULT 0,
+                last_attempt uuid,
+                outcome varchar(32)
+              );
+              CREATE INDEX partner_email_ready ON partner_email_outbox (due_at, created_at) WHERE state IN ('QUEUED', 'SENDING', 'CONFIGURATION');
+              CREATE TABLE partner_email_attempt (
+                id uuid PRIMARY KEY,
+                started_at timestamptz NOT NULL DEFAULT now()
+              );
+              CREATE INDEX partner_email_attempt_start ON partner_email_attempt (started_at);

@@ -1,5 +1,10 @@
 package com.simbirsoft.partners.staffing.application;
 
+import com.simbirsoft.partners.notification.application.PartnerEmailEvent;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
 import com.simbirsoft.partners.access.application.PartnerPrincipal;
 import com.simbirsoft.partners.access.application.StaffPrincipal;
 import com.simbirsoft.partners.access.application.StaffRole;
@@ -10,6 +15,7 @@ import java.util.Locale;
 import com.simbirsoft.partners.lead.application.LeadPartnerContextLookup;
 import com.simbirsoft.partners.partner.application.PartnerProfileService;
 import com.simbirsoft.partners.staffing.domain.StaffingRequest;
+import com.simbirsoft.partners.staffing.domain.StaffingRequestStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -29,11 +35,18 @@ public class StaffingRequestService {
     private final PartnerProfileService profiles;
     private final StaffRoleLookup staffRoles;
     private final StaffingRequestAssignmentAudit audit;
+    private final StaffingCandidateLinkStore candidateLinks;
+    private final ApplicationEventPublisher events;
+    private final TransactionTemplate creation;
 
     public StaffingRequestService(StaffingRequestStore requests, LeadPartnerContextLookup leads,
-            PartnerProfileService profiles, StaffRoleLookup staffRoles, StaffingRequestAssignmentAudit audit) {
+            PartnerProfileService profiles, StaffRoleLookup staffRoles, StaffingRequestAssignmentAudit audit,
+            StaffingCandidateLinkStore candidateLinks, ApplicationEventPublisher events, PlatformTransactionManager transactions) {
         this.requests=requests; this.leads=leads; this.profiles=profiles;
         this.staffRoles=staffRoles; this.audit=audit;
+        this.candidateLinks = candidateLinks;
+        this.events = events;
+        this.creation = new TransactionTemplate(transactions);
     }
 
     @Transactional(readOnly=true)
@@ -66,6 +79,11 @@ public class StaffingRequestService {
         var action = normalized == null ? StaffingRequestAssignmentAudit.Action.UNASSIGNED
                 : previous == null ? StaffingRequestAssignmentAudit.Action.ASSIGNED : StaffingRequestAssignmentAudit.Action.REASSIGNED;
         audit.record(id, action, previous, normalized, actor.username(), now);
+        if (current.status() == StaffingRequestStatus.NEW
+                && (previous == null || normalized == null) && candidateLinks.list(id).isEmpty()) {
+            String type = normalized == null ? "STAFFING_RETURNED" : "STAFFING_IN_SELECTION";
+            events.publishEvent(PartnerEmailEvent.profile(type, id, Long.toString(saved.version()), saved.ownerProfileId()));
+        }
         return saved;
     }
 
@@ -98,9 +116,13 @@ public class StaffingRequestService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lead not found"));
         try {
             UUID id=UUID.randomUUID();
-            return requests.save(StaffingRequest.create(id, owner, command.leadId(),
-                    "SR-"+id.toString().substring(0, 8).toUpperCase(), idempotencyKey,
-                    command.role(), command.work(), command.selection(), Instant.now()));
+            return creation.execute(transaction -> {
+                var saved = requests.saveAndFlush(StaffingRequest.create(id, owner, command.leadId(),
+                        "SR-"+id.toString().substring(0, 8).toUpperCase(), idempotencyKey,
+                        command.role(), command.work(), command.selection(), Instant.now()));
+                events.publishEvent(PartnerEmailEvent.profile("STAFFING_CREATED", id, "", owner));
+                return saved;
+            });
         } catch (IllegalArgumentException invalid) {
             throw validation(invalid.getMessage());
         } catch (DataIntegrityViolationException duplicate) {

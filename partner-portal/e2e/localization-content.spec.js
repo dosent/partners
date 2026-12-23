@@ -8,7 +8,7 @@ test('admin saves a draft, publishes complete Russian content, and cannot publis
   const privacyBody = `Искусственный тестовый текст согласия ${marker}.`;
   try {
     await loginAsStaff(page, 'ivan.neshin');
-    await page.getByRole('button', { name: 'Тексты регистрации' }).click();
+    await page.getByRole('link', { name: 'Тексты регистрации' }).click();
     await expect(page).toHaveURL(/\/staff\/registration-content$/);
     await expect(page.getByRole('heading', { name: 'Контент регистрации и кабинета' })).toBeVisible();
 
@@ -69,7 +69,7 @@ test('admin saves a draft, publishes complete Russian content, and cannot publis
 test('admin can edit each locale and unpublished translations block publication', async ({ page }) => {
   try {
     await loginAsStaff(page, 'ivan.neshin');
-    await page.getByRole('button', { name: 'Тексты регистрации' }).click();
+    await page.getByRole('link', { name: 'Тексты регистрации' }).click();
     await page.getByLabel('Локаль контента').selectOption('en');
     const localizedField = page.getByLabel(/portal\.profile\.locale\.KZ/);
     await expect(localizedField).toHaveValue('');

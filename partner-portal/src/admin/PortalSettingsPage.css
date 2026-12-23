@@ -52,3 +52,34 @@
   font-size: 14px;
   color: var(--ui-muted);
 }
+
+.portal-email-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.portal-email-toggle input {
+  width: 18px;
+  min-height: 18px;
+}
+
+.portal-email-status {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.portal-email-status dl {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.portal-email-status dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.portal-email-status dd { margin: 0; }

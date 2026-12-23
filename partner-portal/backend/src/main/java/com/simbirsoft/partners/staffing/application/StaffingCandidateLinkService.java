@@ -1,5 +1,8 @@
 package com.simbirsoft.partners.staffing.application;
 
+import com.simbirsoft.partners.notification.application.PartnerEmailEvent;
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.simbirsoft.partners.access.application.StaffPrincipal;
 import com.simbirsoft.partners.access.application.StaffRoleLookup;
 import com.simbirsoft.partners.candidate.application.CandidateService;
@@ -28,15 +31,17 @@ public class StaffingCandidateLinkService {
     private final CandidateService candidates;
     private final CandidateCv cvs;
     private final StaffingDeliveryDocuments documents;
+    private final ApplicationEventPublisher events;
 
     public StaffingCandidateLinkService(StaffingRequestStore requests, StaffingCandidateLinkStore links,
-            StaffRoleLookup roles, CandidateService candidates, CandidateCv cvs, StaffingDeliveryDocuments documents) {
+            StaffRoleLookup roles, CandidateService candidates, CandidateCv cvs, StaffingDeliveryDocuments documents, ApplicationEventPublisher events) {
         this.requests = requests;
         this.links = links;
         this.roles = roles;
         this.candidates = candidates;
         this.cvs = cvs;
         this.documents = documents;
+        this.events = events;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -85,6 +90,7 @@ public class StaffingCandidateLinkService {
         Instant now = Instant.now();
         var updated = requests.saveAndFlush(request.markCvSent(now));
         documents.publish(requestId, actor.username(), now);
+        events.publishEvent(PartnerEmailEvent.profile("STAFFING_CV_SENT", requestId, "", request.ownerProfileId()));
         return result(actor, updated);
     }
 

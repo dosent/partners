@@ -1,5 +1,8 @@
 package com.simbirsoft.partners.partner.application;
 
+import com.simbirsoft.partners.notification.application.PartnerEmailEvent;
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.simbirsoft.partners.access.application.PartnerPrincipal;
 import com.simbirsoft.partners.localization.application.PublishedRegistrationContentLookup;
 import com.simbirsoft.partners.partner.domain.LegalConsent;
@@ -29,12 +32,14 @@ public class PartnerApplicationSubmissionService {
     private final PartnerApplicationStore store;
     private final RegistrationDataProtector protector;
     private final PublishedRegistrationContentLookup contentLookup;
+    private final ApplicationEventPublisher events;
 
     public PartnerApplicationSubmissionService(PartnerApplicationStore store,
-            RegistrationDataProtector protector, PublishedRegistrationContentLookup contentLookup) {
+            RegistrationDataProtector protector, PublishedRegistrationContentLookup contentLookup, ApplicationEventPublisher events) {
         this.store = store;
         this.protector = protector;
         this.contentLookup = contentLookup;
+        this.events = events;
     }
 
     @Transactional
@@ -52,6 +57,7 @@ public class PartnerApplicationSubmissionService {
                 registration, consent, submittedAt);
         try {
             var saved = store.saveAndFlush(PartnerApplicationRecord.from(application, protector));
+            events.publishEvent(PartnerEmailEvent.registration("REGISTRATION_SUBMITTED", application.id(), 1));
             return ownerStatus(saved);
         } catch (DataIntegrityViolationException exception) {
             if (isIdentityConflict(exception)) {
@@ -80,7 +86,10 @@ public class PartnerApplicationSubmissionService {
         var resubmitted = existing.resubmit(registration, consent, Instant.now());
         record.updateFrom(resubmitted, protector);
         try {
-            return ownerStatus(store.saveAndFlush(record));
+            var saved = store.saveAndFlush(record);
+            events.publishEvent(PartnerEmailEvent.registration("REGISTRATION_RESUBMITTED", resubmitted.id(),
+                    resubmitted.revisions().getLast().revisionNumber()));
+            return ownerStatus(saved);
         } catch (OptimisticLockingFailureException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Application state changed; reload your status");

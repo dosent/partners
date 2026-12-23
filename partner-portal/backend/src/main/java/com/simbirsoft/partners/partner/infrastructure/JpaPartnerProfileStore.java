@@ -18,6 +18,11 @@ class JpaPartnerProfileStore implements PartnerProfileStore {
     }
 
     @Override
+    public Optional<PartnerProfile> findById(java.util.UUID id) {
+        return repository.findById(id).map(PartnerProfileRecord::toDomain);
+    }
+
+    @Override
     public PartnerProfile save(PartnerProfile profile) {
         var existing = repository.findByIdentityProviderAndExternalSubject(
                 profile.identityProvider(), profile.externalSubject());

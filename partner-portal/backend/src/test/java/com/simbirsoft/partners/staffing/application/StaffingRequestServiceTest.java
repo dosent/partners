@@ -34,6 +34,9 @@ class StaffingRequestServiceTest {
     @Mock PartnerProfileService profiles;
     @Mock StaffRoleLookup staffRoles;
     @Mock StaffingRequestAssignmentAudit audit;
+    @Mock StaffingCandidateLinkStore candidateLinks;
+    @Mock org.springframework.context.ApplicationEventPublisher events;
+    @Mock org.springframework.transaction.PlatformTransactionManager transactions;
     @InjectMocks StaffingRequestService service;
 
     @Test void staffQueueIncludesRequestsFromAnyOwner() {
@@ -145,7 +148,7 @@ class StaffingRequestServiceTest {
         when(requests.findByIdempotencyKey(owner, key)).thenReturn(Optional.of(saved));
 
         assertThat(service.create(principal, key, command(saved.leadId()))).isEqualTo(saved);
-        verify(requests, never()).save(any());
+        verify(requests, never()).saveAndFlush(any());
     }
 
     @Test
@@ -160,7 +163,7 @@ class StaffingRequestServiceTest {
 
         assertThatThrownBy(() -> service.create(principal, key, command(lead)))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-        verify(requests, never()).save(any());
+        verify(requests, never()).saveAndFlush(any());
     }
 
     @Test
@@ -188,7 +191,7 @@ class StaffingRequestServiceTest {
         when(profiles.current(principal)).thenReturn(profile);
         when(requests.findByIdempotencyKey(owner, key)).thenReturn(Optional.empty(), Optional.of(winner));
         when(leads.findOwnedContext(lead, owner)).thenReturn(Optional.of(new LeadPartnerContextLookup.LeadContext(lead, "Example", "Team")));
-        when(requests.save(any())).thenThrow(new org.springframework.dao.DataIntegrityViolationException("duplicate key"));
+        when(requests.saveAndFlush(any())).thenThrow(new org.springframework.dao.DataIntegrityViolationException("duplicate key"));
 
         assertThat(service.create(principal, key, command(lead))).isEqualTo(winner);
     }
