@@ -4,7 +4,6 @@ import { assignStaffStaffingRequest, getStaffStaffingAssignees, getStaffStaffing
 import { getRegistrationContent } from '../api/partnerRegistrationApi';
 import { staffingCandidateText } from './staffingCandidateContent';
 import { StaffingCandidatePanel } from './StaffingCandidatePanel';
-import { StaffFrame } from './StaffLoginPage';
 import './StaffStaffingRequestsPage.css';
 
 const PAGE_SIZE = 20;
@@ -13,7 +12,7 @@ const dateTime = value => new Intl.DateTimeFormat('ru-RU', {
   dateStyle: 'medium', timeStyle: 'short',
 }).format(new Date(value));
 
-export function StaffStaffingRequestsPage({ session, onBack, onLogout }) {
+export function StaffStaffingRequestsPage({ session }) {
   const canManage = (session.permissions ?? []).includes('staffing.request.manage');
   const canManageCandidates = canManage && (session.permissions ?? []).includes('candidate.manage');
   const [candidateCopy, setCandidateCopy] = useState(null);
@@ -94,15 +93,9 @@ export function StaffStaffingRequestsPage({ session, onBack, onLogout }) {
     } finally { setSavingId(null); }
   }
 
-  if (!canManage) return <StaffFrame workspace><section className="staff-card staff-state-card">
-    <span className="staff-icon"><X size={27}/></span><h1>Недостаточно прав</h1>
-    <p className="staff-intro">Для назначения ответственных требуется разрешение «Управление заявками на специалистов».</p>
-    <button className="staff-secondary" onClick={onBack}><ArrowLeft size={18}/>В кабинет</button>
-  </section></StaffFrame>;
-
-  return <StaffFrame workspace><div className="staff-staffing">
+  return <div className="staff-staffing">
     <div className="staff-admin-top"><div><p className="staff-eyebrow">Рабочая очередь</p>
-      <h1>Заявки на специалистов</h1></div><button className="staff-secondary" onClick={onLogout}>Выйти</button></div>
+      <h1>Заявки на специалистов</h1></div></div>
     {error && <p className="staff-error" role="alert">{error}</p>}
     {notice && <p className="staff-success" role="status">{notice}</p>}
     <div className="staff-staffing-toolbar"><span>{queue ? `Всего заявок: ${queue.total}` : 'Назначение ответственных'}</span>
@@ -166,6 +159,5 @@ export function StaffStaffingRequestsPage({ session, onBack, onLogout }) {
           <button className="staff-secondary" onClick={() => loadQueue(page + 1)} disabled={busy || (page + 1) * queue.size >= queue.total}>
             Далее<ArrowRight size={17}/></button></div></div>
     </>}
-    <button className="staff-back-link" onClick={onBack}><ArrowLeft size={17}/>Вернуться в кабинет</button>
-  </div></StaffFrame>;
+  </div>;
 }

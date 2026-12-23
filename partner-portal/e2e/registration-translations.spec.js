@@ -22,7 +22,7 @@ async function csrf(request) {
 
 async function openEditor(page, username = 'ivan.neshin') {
   await loginAsStaff(page, username);
-  await page.getByRole('button', { name: 'Тексты регистрации' }).click();
+  await page.getByRole('link', { name: 'Тексты регистрации' }).click();
   await expect(page.getByRole('button', { name: 'Импорт JSON' })).toBeEnabled();
 }
 

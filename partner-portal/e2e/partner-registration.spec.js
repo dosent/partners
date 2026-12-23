@@ -130,7 +130,7 @@ test('staff approval makes the partner portal available without demo data', asyn
     await expect(page.getByRole('heading', { name: 'Ручная проверка' })).toBeVisible();
     const applicationId = await findSubmittedApplicationId(staffContext.request, previousIds);
 
-    await staffPage.getByRole('button', { name: 'Модерация заявок' }).click();
+    await staffPage.getByRole('link', { name: 'Заявки партнёров' }).click();
     await expect(staffPage).toHaveURL('/staff/moderation');
     await openApplicationForDecision(staffPage, applicationId);
     await staffPage.getByRole('button', { name: 'Одобрить' }).click();
@@ -497,7 +497,7 @@ test('partner can resubmit after requested changes', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Ручная проверка' })).toBeVisible();
     const applicationId = await findSubmittedApplicationId(staffContext.request, previousIds);
 
-    await staffPage.getByRole('button', { name: 'Модерация заявок' }).click();
+    await staffPage.getByRole('link', { name: 'Заявки партнёров' }).click();
     await openApplicationForDecision(staffPage, applicationId);
     const reason = `Просим уточнить тестовый регион ${partner.id.slice(-8)}.`;
     await staffPage.getByLabel('Причина для отказа или запроса изменений').fill(reason);

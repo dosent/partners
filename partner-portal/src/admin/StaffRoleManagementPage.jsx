@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { MagnifyingGlass, FloppyDisk, ArrowLeft, ShieldCheck, UserPlus } from '@phosphor-icons/react';
+import { MagnifyingGlass, FloppyDisk, ShieldCheck, UserPlus } from '@phosphor-icons/react';
 import { getStaffRoles, getStaffUsersWithRoles, replaceStaffRoles } from '../api/staffAccessApi';
-import { StaffFrame } from './StaffLoginPage';
 import './StaffRoleManagementPage.css';
 
 const roleOptions = [
@@ -16,7 +15,7 @@ const rolesFrom = payload => payload.roles ?? payload.data?.roles ?? [];
 const usersFrom = payload => payload.users ?? payload.data?.users ?? [];
 const roleTitle = role => roleOptions.find(([value]) => value === role)?.[1] ?? role;
 
-export function StaffRoleManagementPage({ session, onOwnRolesSaved, onBack, onLogout }) {
+export function StaffRoleManagementPage({ session, onOwnRolesSaved }) {
   const [users, setUsers] = useState([]);
   const [filter, setFilter] = useState('');
   const [newUsername, setNewUsername] = useState('');
@@ -85,9 +84,7 @@ export function StaffRoleManagementPage({ session, onOwnRolesSaved, onBack, onLo
     finally { setBusy(false); }
   }
 
-  if (!canManage) return <StaffFrame workspace><section className="staff-card staff-state-card"><h1>Недостаточно прав</h1><p className="staff-intro">У вашей учётной записи нет разрешения на управление доступом.</p><button className="staff-secondary" onClick={onBack}><ArrowLeft size={18}/>В кабинет</button></section></StaffFrame>;
-
-  return <StaffFrame workspace><div className="staff-admin-top"><div><p className="staff-eyebrow">Администрирование</p><h1>Доступ сотрудников</h1></div><button className="staff-secondary" onClick={onLogout}>Выйти</button></div>
+  return <><div className="staff-admin-top"><div><p className="staff-eyebrow">Администрирование</p><h1>Доступ сотрудников</h1></div></div>
     <section className="staff-card staff-role-card">
       <p className="staff-intro">Пользователи с назначенными ролями портала. Нового сотрудника добавьте по логину.</p>
       <label className="staff-search-label" htmlFor="staff-user-filter">Поиск по логину</label>
@@ -102,6 +99,5 @@ export function StaffRoleManagementPage({ session, onOwnRolesSaved, onBack, onLo
       <form className="staff-lookup staff-add-user" onSubmit={addUser}><label htmlFor="staff-username">Добавить или открыть логин</label><div className="staff-lookup-row"><input id="staff-username" value={newUsername} onChange={event => setNewUsername(event.target.value)} autoComplete="off" maxLength={120} placeholder="например, ivan.ivanov" required/><button className="primary" type="submit" disabled={busy}><UserPlus size={18}/>{busy ? 'Открываем…' : 'Добавить логин'}</button></div></form>
       {foundUsername && <div className="staff-role-editor"><div className="staff-user"><span>Логин для изменения</span><strong>{foundUsername}</strong></div><h2><ShieldCheck size={21}/>Роли портала</h2><fieldset disabled={busy}><legend className="sr-only">Выберите роли</legend>{roleOptions.map(([role,label])=><label className="staff-role-option" key={role}><input type="checkbox" checked={roles.includes(role)} onChange={event=>setRoles(current=>event.target.checked?[...current,role]:current.filter(item=>item!==role))}/><span><strong>{label}</strong><small>{role}</small></span></label>)}</fieldset><button className="primary" onClick={save} disabled={busy}><FloppyDisk size={18}/>{busy?'Сохраняем…':'Сохранить роли'}</button></div>}
     </section>
-    <button className="staff-back-link" onClick={onBack}><ArrowLeft size={17}/>Вернуться в кабинет</button>
-  </StaffFrame>;
+  </>;
 }

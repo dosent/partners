@@ -4,18 +4,9 @@ import { useEffect, useState } from 'react';
 import { House, Users, ClipboardText, Coins, FileText, User, CaretDown, CaretRight, Plus, MagnifyingGlass, DownloadSimple, Check, List, ShieldCheck, ArrowRight } from '@phosphor-icons/react';
 import { initialLeads, initialVacancies, candidatePool, payments, money, downloadFile } from './data';
 import { Badge, SectionTitle, LeadTable, Modal, Field } from './components';
-import { getStaffSession, logoutStaff } from './api/staffAccessApi';
-import { StaffLoginPage } from './admin/StaffLoginPage';
-import { StaffAccessPendingPage } from './admin/StaffAccessPendingPage';
-import { StaffRoleManagementPage } from './admin/StaffRoleManagementPage';
-import { StaffModerationPage } from './admin/StaffModerationPage';
-import { StaffCandidatesPage, CandidateNavigation } from './admin/StaffCandidatesPage';
-import { RegistrationContentPage } from './admin/RegistrationContentPage';
-import { StaffLeadManagementPage } from './admin/StaffLeadManagementPage';
-import { StaffStaffingRequestsPage } from './admin/StaffStaffingRequestsPage';
+import { StaffPortal } from './admin/StaffPortal';
 import { PublicLandingPage } from './public/PublicLandingPage';
 import { PublicPortalEntry } from './public/PublicPortalEntry';
-import { PortalSettingsPage } from './admin/PortalSettingsPage';
 import { PartnerLeadBoard } from './partner/PartnerLeadBoard';
 import { PartnerApiKeysSection } from './partner/PartnerApiKeysSection';
 import { StaffingRequestsPage } from './partner/StaffingRequestsPage';
@@ -133,39 +124,6 @@ function PartnerPortalEntry({landingRoute=false}){
  if(access==='approved')return <ApprovedPartnerPortal/>;
  if(landingRoute&&!hasPartnerSession)return <PublicLandingPage onRegister={()=>window.location.assign('/registration')} onLogin={()=>window.location.assign('/registration')}/>;
  return <PartnerRegistrationPage/>;
-}
-
-function StaffPortal() {
- const [path,setPath]=useState(window.location.pathname),[session,setSession]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
- useEffect(()=>{const onPop=()=>setPath(window.location.pathname);window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop);},[]);
- useEffect(()=>{let active=true;setLoading(true);getStaffSession().then(value=>{if(active){setSession(value);setError('');}}).catch(requestError=>{if(active){setSession(null);if(requestError.status!==401) setError(requestError.message);}}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[]);
- const navigate=target=>{window.history.pushState({},'',target);setPath(target);};
- const acceptSession=value=>{setSession(value);setError('');navigate(value.accessState==='ACCESS_PENDING'?'/staff/access/pending':'/staff');};
- const refreshSession=async()=>{setLoading(true);setError('');try{const value=await getStaffSession();setSession(value);if(value.accessState==='ACTIVE')navigate('/staff');}catch(requestError){setError(requestError.message);}finally{setLoading(false);}};
- const refreshOwnRoles=async()=>{
-  const updated=await getStaffSession();
-  setSession(updated);
-  return updated.permissions.includes('staff.access.manage');
- };
- const signOut=async()=>{try{await logoutStaff();}catch(requestError){setError(requestError.message);}finally{setSession(null);navigate('/staff/login');}};
- if(loading)return <div className="staff-loading" role="status">Проверяем доступ…</div>;
- if(!session)return <StaffLoginPage onAuthenticated={acceptSession}/>;
- if(session.accessState==='ACCESS_PENDING')return <StaffAccessPendingPage session={session} onRecheck={refreshSession} onLogout={signOut} loading={loading} error={error}/>;
- if(path==='/staff/access/roles')return <StaffRoleManagementPage session={session} onOwnRolesSaved={refreshOwnRoles} onBack={()=>navigate('/staff')} onLogout={signOut}/>;
- if(path==='/staff/moderation')return <StaffModerationPage session={session} onBack={()=>navigate('/staff')} onLogout={signOut}/>;
- if(path==='/staff/leads')return <StaffLeadManagementPage session={session} onBack={()=>navigate('/staff')} onLogout={signOut}/>;
- if(path==='/staff/staffing-requests')return <StaffStaffingRequestsPage session={session} onBack={()=>navigate('/staff')} onLogout={signOut}/>;
- if(path==='/staff/candidates')return <StaffCandidatesPage session={session} onBack={()=>navigate('/staff')} onLogout={signOut}/>;
- if(path==='/staff/registration-content')return <RegistrationContentPage session={session} onBack={()=>navigate('/staff')} onLogout={signOut}/>;
- const canManagePortal=(session.permissions??[]).includes('portal.mode.manage');
- if(path==='/staff/settings'&&canManagePortal)return <PortalSettingsPage onBack={()=>navigate('/staff')} onLogout={signOut}/>;
- const canManageAccess=(session.permissions??[]).includes('staff.access.manage');
- const canReadApplications=(session.permissions??[]).includes('partner.application.read');
- const canManageLocalization=(session.permissions??[]).includes('localization.manage');
- const canManageLeads=(session.permissions??[]).includes('lead.manage');
- const canManageCandidates=(session.permissions??[]).includes('candidate.manage');
- const canManageStaffing=(session.permissions??[]).includes('staffing.request.manage');
- return <div className="staff-app"><a className="staff-brand" href="/staff" onClick={event=>{event.preventDefault();navigate('/staff');}}><img src="/assets/logo.svg" alt="SimbirSoft"/><span>Партнёрский портал</span></a><main className="staff-main"><section className="staff-card staff-state-card"><span className="staff-icon"><ShieldCheck size={27}/></span><p className="staff-eyebrow">Вход выполнен</p><h1>Здравствуйте, {session.username}</h1><p className="staff-intro">Выберите доступный раздел портала.</p><div className="staff-home-actions">{canManageCandidates&&<CandidateNavigation onOpen={()=>navigate('/staff/candidates')}/>}{canManageLeads&&<button className="primary" onClick={()=>navigate('/staff/leads')}>Обработка лидов<ArrowRight size={18}/></button>}{canManageStaffing&&<button className="primary" onClick={()=>navigate('/staff/staffing-requests')}>Заявки на специалистов<ArrowRight size={18}/></button>}{canReadApplications&&<button className="primary" onClick={()=>navigate('/staff/moderation')}>Модерация заявок<ArrowRight size={18}/></button>}{canManageLocalization&&<button className="staff-home-secondary" onClick={()=>navigate('/staff/registration-content')}>Тексты регистрации<ArrowRight size={18}/></button>}{canManagePortal&&<button className="staff-home-secondary" onClick={()=>navigate('/staff/settings')}>Настройки портала<ArrowRight size={18}/></button>}{canManageAccess&&<button className="staff-home-secondary" onClick={()=>navigate('/staff/access/roles')}>Управление доступом<ArrowRight size={18}/></button>}</div>{!canReadApplications&&!canManageAccess&&!canManageLocalization&&!canManageLeads&&!canManageStaffing&&!canManageCandidates&&!canManagePortal&&<p className="staff-intro">Для вашей учётной записи пока не назначены разделы портала.</p>}{error&&<p className="staff-error" role="alert">{error}</p>}<button className="staff-secondary" onClick={signOut}>Выйти</button></section></main><footer className="staff-footer">Корпоративный доступ SimbirSoft</footer></div>;
 }
 
 export function App(){
