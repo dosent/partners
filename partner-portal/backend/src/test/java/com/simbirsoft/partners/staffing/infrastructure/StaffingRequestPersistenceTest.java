@@ -21,6 +21,7 @@ import com.simbirsoft.partners.staffing.application.StaffingCandidateLinkService
 import com.simbirsoft.partners.staffing.domain.StaffingCandidateLink;
 import com.simbirsoft.partners.candidate.application.CandidateService;
 import com.simbirsoft.partners.document.application.CandidateCv;
+import com.simbirsoft.partners.document.application.StaffingDeliveryDocuments;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -72,6 +73,7 @@ class StaffingRequestPersistenceTest {
     @Autowired StaffingCandidateLinkService candidateLinks;
     @MockitoBean CandidateService candidates;
     @MockitoBean CandidateCv cvs;
+    @MockitoBean StaffingDeliveryDocuments documents;
     @Autowired PlatformTransactionManager transactions;
     @Autowired JdbcTemplate jdbc;
     @MockitoBean StaffRoleLookup staffRoles;
@@ -201,11 +203,21 @@ class StaffingRequestPersistenceTest {
         var reattached = candidateLinks.add(manager, request.id(), id, cv, 3);
         assertThatThrownBy(() -> candidateLinks.complete(manager, request.id(), 3))
                 .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
-        var completed = candidateLinks.complete(manager, request.id(), reattached.version());
-        assertThat(completed.status().name()).isEqualTo("SELECTION_COMPLETED");
-        assertThat(completed.version()).isEqualTo(5);
+        assertThatThrownBy(() -> candidateLinks.complete(manager, request.id(), reattached.version()))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("409");
+        var legacy = store.findAny(request.id()).orElseThrow().completeSelection(Instant.now());
+        var savedLegacy = store.saveAndFlush(legacy);
+        var linkId = reattached.items().getFirst().id();
+        var copyId = UUID.randomUUID();
+        when(documents.list(request.id())).thenReturn(List.of(
+                new StaffingDeliveryDocuments.Copy(copyId, linkId, "partner.pdf", false)));
+        var completed = candidateLinks.complete(manager, request.id(), savedLegacy.version());
+        assertThat(completed.status().name()).isEqualTo("CV_SENT");
+        assertThat(completed.version()).isEqualTo(6);
+        verify(documents).publish(eq(request.id()), eq("rm.one"), any(Instant.class));
         assertThat(candidateLinks.list(manager, request.id())).isEqualTo(completed);
-        assertThatThrownBy(() -> candidateLinks.remove(manager, request.id(), completed.items().getFirst().id(), 5))
+        assertThatThrownBy(() -> candidateLinks.remove(manager, request.id(), completed.items().getFirst().id(), completed.version()))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
                 .hasMessageContaining("409");
     }

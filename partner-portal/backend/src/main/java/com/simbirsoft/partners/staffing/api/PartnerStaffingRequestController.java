@@ -93,7 +93,7 @@ public class PartnerStaffingRequestController {
     public ResponseEntity<byte[]> downloadResume(@AuthenticationPrincipal PartnerPrincipal principal,
             @PathVariable UUID requestId, @PathVariable UUID fileId) {
         var file = delivery.partnerDownload(principal, requestId, fileId);
-        return StaffingDeliveryAdminController.download(file.fileName(), file.contentType(), file.bytes());
+        return StaffingCvDownload.response(file.fileName(), file.contentType(), file.bytes());
     }
 
     @Schema(description = "Отправленный файл CV без внутренних метаданных кандидата")

@@ -29,11 +29,6 @@ class JpaStaffingRequestStore implements StaffingRequestStore {
     @Override @Transactional(readOnly=true) public Optional<StaffingRequest> findAny(UUID id) {
         return repository.findById(id).map(r -> r.toDomain(json));
     }
-    @Override @Transactional(readOnly=true) public StaffPage findDeliveryPage(int page, int size) {
-        var result = repository.findByStatusIn(List.of("SELECTION_COMPLETED", "CV_SENT"),
-                PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
-        return new StaffPage(result.stream().map(r -> r.toDomain(json)).toList(), page, size, result.getTotalElements());
-    }
     @Override @Transactional(readOnly=true) public StaffPage findStaffPage(int page, int size) {
         var result = repository.findAll(PageRequest.of(page, size, Sort.by(
                 Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));

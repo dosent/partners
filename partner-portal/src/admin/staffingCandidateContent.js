@@ -13,9 +13,15 @@ export const STAFFING_CANDIDATE_EXTRA_COPY = {
   nextResults: 'Следующие результаты',
   copyLink: 'Скопировать ссылку',
   copied: 'Ссылка на CV скопирована.',
-  complete: 'Завершить подбор',
+  partnerCopy: 'CV для партнёра',
+  replacePartnerCopy: 'Заменить CV для партнёра',
+  invalidPartnerCopy: 'Выберите PDF или DOCX размером до 20 МБ.',
+  copyPrepared: 'Копия CV для партнёра готова.',
+  completeAndTransfer: 'Завершить подбор и передать CV',
+  transfer: 'Передать CV партнёру',
+  transferred: 'Резюме переданы партнёру.',
+  transferHelp: 'Загрузите копию CV для партнёра для каждого кандидата.',
   completed: 'Подбор завершён',
-  completionHelp: 'Прикрепите хотя бы одного кандидата с CV.',
 };
 
 export function staffingCandidateText(content) {
