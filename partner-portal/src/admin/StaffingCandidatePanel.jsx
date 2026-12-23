@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { validCandidateFile } from './CandidateForm';
 import { getCandidate, getCandidates } from '../api/staffCandidatesApi';
 import {
   attachStaffingRequestCandidate, completeStaffingSelection, downloadStaffingRequestCandidateCv,
-  getStaffingRequestCandidates, removeStaffingRequestCandidate, staffingCandidateCvUrl,
+  getStaffingRequestCandidates, prepareStaffingPartnerCv, removeStaffingRequestCandidate,
+  staffingCandidateCvUrl, staffingPartnerCopyUrl,
 } from '../api/staffStaffingRequestsApi';
 
 const PAGE_SIZE = 8;
@@ -33,6 +35,8 @@ export function StaffingCandidatePanel({ id, requestId, onVersion, text }) {
   const mutationLock = useRef(false);
 
   const editable = snapshot?.status === 'NEW';
+  const canTransfer = editable || snapshot?.status === 'SELECTION_COMPLETED';
+  const readyToTransfer = Boolean(snapshot?.items.length && snapshot.items.every(link => link.partnerCopy));
   const queryPending = query.trim() !== search.q;
 
   useEffect(() => {
@@ -258,24 +262,42 @@ export function StaffingCandidatePanel({ id, requestId, onVersion, text }) {
             <CandidateSummary candidate={link} unnamed={text.unnamed}/>
             <a href={`${staffingCandidateCvUrl(requestId, link.id)}?preview=true`}
               target="_blank" rel="noopener noreferrer">{link.cvFileName}</a>
+            {link.partnerCopy && <a href={staffingPartnerCopyUrl(requestId, link.partnerCopy.id)}>
+              {text.partnerCopy} · {link.partnerCopy.fileName}
+            </a>}
           </div>
           <div className="staff-candidate-panel-actions">
             <button type="button" className="secondary" disabled={busy}
               onClick={() => perform(() => download(link))}>{text.download}</button>
             <button type="button" className="secondary" disabled={busy}
               onClick={() => copyCvLink(link)}>{text.copyLink}</button>
+            {canTransfer && <label className="staff-candidate-copy-field">
+              {link.partnerCopy ? text.replacePartnerCopy : text.partnerCopy}
+              <input type="file" accept=".pdf,.docx" disabled={controlsDisabled}
+                aria-label={`${text.partnerCopy} · ${link.fullName || link.role}`} onChange={event => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!file) return;
+                  if (!validCandidateFile(file)) {
+                    setNotice('');
+                    setError(text.invalidPartnerCopy);
+                    return;
+                  }
+                  perform(() => prepareStaffingPartnerCv(requestId, link.id, snapshot.version, file), text.copyPrepared);
+                }}/>
+            </label>}
             {editable && <button type="button" className="danger" disabled={controlsDisabled} onClick={() => perform(
               () => removeStaffingRequestCandidate(requestId, link.id, snapshot.version), text.removed,
             )}>{text.remove}</button>}
           </div>
         </li>)}
       </ul>}
-      {editable && <div className="staff-candidate-panel-actions staff-candidate-completion">
-        <button type="button" className="primary" disabled={controlsDisabled || snapshot.items.length === 0}
-          onClick={() => perform(() => completeStaffingSelection(requestId, snapshot.version), text.completed)}>
-          {text.complete}
+      {canTransfer && <div className="staff-candidate-panel-actions staff-candidate-completion">
+        <button type="button" className="primary" disabled={controlsDisabled || !readyToTransfer}
+          onClick={() => perform(() => completeStaffingSelection(requestId, snapshot.version), text.transferred)}>
+          {editable ? text.completeAndTransfer : text.transfer}
         </button>
-        {snapshot.items.length === 0 && <p>{text.completionHelp}</p>}
+        {snapshot.items.length > 0 && !readyToTransfer && <p>{text.transferHelp}</p>}
       </div>}
     </>}
   </section>;

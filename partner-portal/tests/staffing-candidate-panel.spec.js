@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registrationContentFixture } from '../e2e/support/test-data.js';
 
-async function openCandidatePanel(page, { initialLink = false, conflict = false } = {}) {
+async function openCandidatePanel(page, { initialLink = false, conflict = false, status = 'NEW' } = {}) {
   const requestId = 'staffing-request';
   const catalogCv = { id: 'selection-cv', fileName: `${'ОбновлённоеРезюме'.repeat(12)}.pdf` };
   const candidate = { id: 'candidate-1', fullName: 'Тестовый Кандидат', role: 'Разработчик'.repeat(12),
@@ -10,7 +10,7 @@ async function openCandidatePanel(page, { initialLink = false, conflict = false 
   const link = { ...candidate, id: 'saved-link', candidateId: candidate.id,
     cvId: originalCv.id, cvFileName: originalCv.fileName };
   const content = registrationContentFixture();
-  let state = { version: 3, status: 'NEW', items: initialLink ? [link] : [] };
+  let state = { version: 3, status, items: initialLink ? [link] : [] };
 
   await page.route('**/api/v1/**', route => {
     const request = route.request();
@@ -26,7 +26,7 @@ async function openCandidatePanel(page, { initialLink = false, conflict = false 
     if (path === '/api/v1/auth/csrf') return json({ token: 'csrf', headerName: 'X-XSRF-TOKEN' });
     if (path === '/api/v1/admin/staffing-requests') {
       return json({ items: [{ id: requestId, number: 'SR-002', title: 'Заявка на разработчика', headcount: 1,
-        status: 'NEW', createdAt: '2026-10-06T08:00:00Z', assignedResourceManagerUsername: 'resource-manager',
+        status: state.status, createdAt: '2026-10-06T08:00:00Z', assignedResourceManagerUsername: 'resource-manager',
         version: state.version }], size: 20, page: 0, total: 1 });
     }
     if (path === `/api/v1/admin/staffing-requests/${requestId}/candidates`) {
@@ -38,6 +38,17 @@ async function openCandidatePanel(page, { initialLink = false, conflict = false 
         state = { ...state, version: state.version + 1,
           items: [{ ...link, cvId: catalogCv.id, cvFileName: catalogCv.fileName }] };
       }
+      return json(state);
+    }
+    if (path.endsWith('/saved-link/partner-copy')) {
+      expect(url.searchParams.get('expectedVersion')).toBe(String(state.version));
+      state = { ...state, version: state.version + 1,
+        items: [{ ...link, partnerCopy: { id: 'checked-copy', fileName: 'Копия.pdf' } }] };
+      return json(state);
+    }
+    if (path.endsWith('/candidates/complete')) {
+      expect(request.postDataJSON()).toEqual({ expectedVersion: state.version });
+      state = { ...state, version: state.version + 1, status: 'CV_SENT' };
       return json(state);
     }
     if (path === '/api/v1/admin/candidates') {
@@ -82,4 +93,18 @@ test('candidate list refreshes after conflict and requires selection again', asy
   await panel.getByRole('button', { name: 'Обновить список кандидатов' }).click();
   await expect(results.getByRole('button', { name: 'Выбрать' })).toBeEnabled();
   await expect(results.getByRole('button', { name: 'Прикрепить CV' })).toHaveCount(0);
+});
+
+test('the responsible manager can deliver a previously completed selection in the same panel', async ({ page }) => {
+  const { panel } = await openCandidatePanel(page, { initialLink: true, status: 'SELECTION_COMPLETED' });
+  await expect(panel.getByRole('searchbox')).toHaveCount(0);
+  const transfer = panel.getByRole('button', { name: 'Передать CV партнёру' });
+  await expect(transfer).toBeDisabled();
+  await panel.getByLabel(/CV для партнёра/).setInputFiles({
+    name: 'Копия.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7'),
+  });
+  await expect(transfer).toBeEnabled();
+  await transfer.click();
+  await expect(panel.getByRole('status')).toContainText('Резюме переданы партнёру');
+  await expect(transfer).toHaveCount(0);
 });
