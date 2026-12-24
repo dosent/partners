@@ -94,6 +94,16 @@ class JdbcPartnerEmailQueueTest {
         assertThat(queue.counts()).containsEntry(State.UNCERTAIN, 1L).containsEntry(State.QUEUED, 1L);
     }
 
+    @Test
+    void replacesTheKeyOnlyWithTheCurrentSettingsVersion() {
+        var settings = queue.settings();
+        assertThat(queue.encryptedKey()).isEmpty();
+        assertThat(queue.update(settings, new byte[] {1, 2, 3})).isTrue();
+        assertThat(queue.update(settings, new byte[] {4})).isFalse();
+        assertThat(queue.update(queue.settings())).isTrue();
+        assertThat(queue.encryptedKey().orElseThrow()).containsExactly(1, 2, 3);
+    }
+
     private Settings enable(int hourly, int daily) {
         var settings = new Settings(true, "from@example.test", "Test", hourly, daily, queue.settings().version());
         assertThat(queue.update(settings)).isTrue();

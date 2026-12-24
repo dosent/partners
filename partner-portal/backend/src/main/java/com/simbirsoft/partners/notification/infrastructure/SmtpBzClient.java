@@ -5,7 +5,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import org.springframework.beans.factory.annotation.Value;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -19,18 +20,24 @@ import org.springframework.web.reactive.function.client.WebClient;
 public class SmtpBzClient implements PartnerMailGateway {
     private static final String ENDPOINT = "https://api.smtp.bz/v1/smtp/send";
     private final WebClient client;
-    private final String key;
+    private final Supplier<String> keySupplier;
 
-    public SmtpBzClient(WebClient.Builder builder, @Value("${partners.notifications.smtp-bz-key:}") String key) {
-        client = builder.build();
-        this.key = key.trim();
+    @Autowired
+    public SmtpBzClient(WebClient.Builder builder, StoredPartnerMailCredentials credentials) {
+        this(builder, credentials::currentKey);
     }
 
-    @Override public boolean configured() { return !key.isBlank(); }
+    SmtpBzClient(WebClient.Builder builder, Supplier<String> keySupplier) {
+        client = builder.build();
+        this.keySupplier = keySupplier;
+    }
+
+    @Override public boolean configured() { return !keySupplier.get().isEmpty(); }
 
     @Override
     public Outcome send(Message message) {
-        if (!configured()) return new Outcome(Result.CONFIGURATION_ERROR);
+        String key = keySupplier.get();
+        if (key.isEmpty()) return new Outcome(Result.CONFIGURATION_ERROR);
         var body = new MultipartBodyBuilder();
         body.part("from", message.from());
         body.part("name", message.name());

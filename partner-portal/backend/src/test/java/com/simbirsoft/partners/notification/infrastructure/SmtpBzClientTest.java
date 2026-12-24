@@ -24,7 +24,7 @@ class SmtpBzClientTest {
             assertThat(request.headers().getFirst(HttpHeaders.AUTHORIZATION)).isEqualTo("synthetic-key");
             assertThat(request.headers().getContentType()).isEqualTo(MediaType.MULTIPART_FORM_DATA);
             return Mono.just(ClientResponse.create(HttpStatus.OK).build());
-        }), "synthetic-key");
+        }), () -> "synthetic-key");
         assertThat(client.send(MESSAGE).result()).isEqualTo(Result.ACCEPTED);
     }
 
@@ -32,19 +32,19 @@ class SmtpBzClientTest {
     void mapsRateLimitAndAmbiguousServerErrorWithoutBlindRetry() {
         var limited = new SmtpBzClient(WebClient.builder().exchangeFunction(request -> Mono.just(
                 ClientResponse.create(HttpStatus.TOO_MANY_REQUESTS).header(HttpHeaders.RETRY_AFTER, "120").build())),
-                "synthetic-key");
+                () -> "synthetic-key");
         assertThat(limited.send(MESSAGE).retryAfter()).isEqualTo(Duration.ofMinutes(2));
         var ambiguous = new SmtpBzClient(WebClient.builder().exchangeFunction(request -> Mono.just(
-                ClientResponse.create(HttpStatus.BAD_GATEWAY).build())), "synthetic-key");
+                ClientResponse.create(HttpStatus.BAD_GATEWAY).build())), () -> "synthetic-key");
         assertThat(ambiguous.send(MESSAGE).result()).isEqualTo(Result.UNCERTAIN);
     }
 
     @Test
     void connectionRefusedIsSafeToRetryButLostResponseIsUncertain() {
         var refused = new SmtpBzClient(WebClient.builder().exchangeFunction(request ->
-                Mono.error(new ConnectException())), "synthetic-key");
+                Mono.error(new ConnectException())), () -> "synthetic-key");
         var unknown = new SmtpBzClient(WebClient.builder().exchangeFunction(request ->
-                Mono.error(new java.io.IOException())), "synthetic-key");
+                Mono.error(new java.io.IOException())), () -> "synthetic-key");
         assertThat(refused.send(MESSAGE).result()).isEqualTo(Result.TEMPORARY_FAILURE);
         assertThat(unknown.send(MESSAGE).result()).isEqualTo(Result.UNCERTAIN);
     }

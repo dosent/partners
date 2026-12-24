@@ -23,6 +23,7 @@ const outcomes = {
 };
 
 export function PartnerEmailSettingsPage() {
+  const [smtpBzKey, setSmtpBzKey] = useState('');
   const [settings, setSettings] = useState(null);
   const [draft, setDraft] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -32,6 +33,7 @@ export function PartnerEmailSettingsPage() {
   const [saved, setSaved] = useState(false);
   const [request, setRequest] = useState({ replaceDraft: true });
   const busy = loading || saving;
+  const secure = window.location.protocol === 'https:';
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,6 +59,7 @@ export function PartnerEmailSettingsPage() {
   }
 
   function reload(replaceDraft) {
+    if (replaceDraft) setSmtpBzKey('');
     setError('');
     setSaved(false);
     setRequest({ replaceDraft });
@@ -72,12 +75,20 @@ export function PartnerEmailSettingsPage() {
       const result = await updatePartnerEmailSettings({
         enabled, senderEmail, senderName, hourlyLimit: Number(hourlyLimit),
         dailyLimit: Number(dailyLimit), expectedVersion: version,
+        ...(secure && smtpBzKey.trim() ? { smtpBzKey: smtpBzKey.trim() } : {}),
       });
       setSettings(result);
       setDraft(result);
+      setSmtpBzKey('');
       setSaved(true);
     } catch (failure) {
-      if (failure.status === 409) {
+      if (failure.code === 'SMTP_KEY_STORAGE_UNAVAILABLE') {
+        setError('На сервере не настроено защищённое хранение ключа SMTP.BZ.');
+      } else if (failure.code === 'SMTP_KEY_HTTPS_REQUIRED') {
+        setError('Для сохранения ключа SMTP.BZ откройте портал по HTTPS.');
+      } else if (failure.code === 'SMTP_KEY_INVALID') {
+        setError('Проверьте ключ SMTP.BZ. Он должен содержать только печатные символы ASCII без пробелов.');
+      } else if (failure.status === 409) {
         setConflict(true);
         setError('Настройки изменились или серверная конфигурация неполная. Загрузите текущие настройки.');
       } else {
@@ -90,19 +101,28 @@ export function PartnerEmailSettingsPage() {
     }
   }
 
-  const configured = settings?.apiKeyConfigured && settings?.portalUrlConfigured;
+  const configured = (settings?.apiKeyConfigured || (secure && smtpBzKey.trim())) && settings?.portalUrlConfigured;
   return <section className="portal-settings">
     <h1>Почтовые уведомления</h1>
     {error && <p className="staff-error" role="alert">{error}</p>}
     {loading && <p role="status">Загружаем настройки…</p>}
     {!settings && !loading && <button className="secondary" onClick={() => reload(true)}>Повторить загрузку</button>}
     {draft && <>
-      {!configured && <p className="staff-intro">
-        Для отправки задайте на сервере ключ SMTP.BZ и HTTPS-адрес портала.
-      </p>}
       <form className="portal-mode-form" onSubmit={submit}>
         <fieldset disabled={busy || conflict}>
           <legend>Отправка через SMTP.BZ</legend>
+          <p>Ключ SMTP.BZ: {settings.apiKeyConfigured ? 'настроен' : 'не настроен'}</p>
+          <p>HTTPS-адрес для ссылок в письмах: {settings.portalUrlConfigured ? 'настроен' : 'не настроен на сервере'}</p>
+          <label className="field">
+            <span>Ключ SMTP.BZ</span>
+            <input type="password" autoComplete="new-password" maxLength={512} disabled={!secure}
+              aria-describedby={secure ? undefined : 'smtp-key-https'}
+              value={smtpBzKey} onChange={event => {
+                setSmtpBzKey(event.target.value);
+                setSaved(false);
+              }}/>
+          </label>
+          {!secure && <p id="smtp-key-https">Для ввода ключа откройте портал по HTTPS.</p>}
           <label className="portal-email-toggle">
             <input type="checkbox" checked={draft.enabled} disabled={!configured && !draft.enabled}
               onChange={event => change('enabled', event.target.checked)}/>

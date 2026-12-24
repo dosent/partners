@@ -1,6 +1,7 @@
 package com.simbirsoft.partners.e2e;
 
 import com.simbirsoft.partners.notification.application.PartnerMailGateway;
+import com.simbirsoft.partners.notification.infrastructure.SmtpBzClient;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -11,9 +12,9 @@ import org.springframework.context.annotation.Profile;
 class E2ePartnerEmailConfiguration {
     @Bean
     @Primary
-    PartnerMailGateway e2ePartnerMailGateway() {
+    PartnerMailGateway e2ePartnerMailGateway(SmtpBzClient client) {
         return new PartnerMailGateway() {
-            @Override public boolean configured() { return true; }
+            @Override public boolean configured() { return client.configured(); }
 
             @Override
             public Outcome send(Message message) {

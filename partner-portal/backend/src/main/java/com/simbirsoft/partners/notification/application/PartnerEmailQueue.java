@@ -11,7 +11,12 @@ public interface PartnerEmailQueue {
     record Claim(UUID id, UUID attempt, PartnerEmailEvent event, int attempts) {}
 
     Settings settings();
-    boolean update(Settings settings);
+    default boolean update(Settings settings) {
+        return update(settings, null);
+    }
+
+    boolean update(Settings settings, byte[] encryptedKey);
+    Optional<byte[]> encryptedKey();
     Map<State, Long> counts();
     Optional<String> lastOutcome();
     void enqueue(PartnerEmailEvent event);

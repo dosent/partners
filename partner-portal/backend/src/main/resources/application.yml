@@ -18,6 +18,7 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  forward-headers-strategy: native
   servlet:
     session:
       cookie:
@@ -42,6 +43,7 @@ springdoc:
 partners:
   notifications:
     smtp-bz-key: ${SMTP_BZ_API_KEY:}
+    key-encryption-key: ${PARTNER_NOTIFICATIONS_KEY_ENCRYPTION_KEY:}
     portal-url: ${PARTNER_NOTIFICATIONS_PORTAL_URL:}
   documents:
     s3:

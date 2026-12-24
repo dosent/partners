@@ -27,7 +27,8 @@ class PartnerEmailServiceTest {
     private final PartnerMailGateway gateway = mock(PartnerMailGateway.class);
     private final PartnerEmailRecipient recipients = mock(PartnerEmailRecipient.class);
     private final PublishedRegistrationContentLookup copy = mock(PublishedRegistrationContentLookup.class);
-    private final PartnerEmailService service = new PartnerEmailService(queue, gateway, recipients, copy, "https://portal.example.test");
+    private final PartnerEmailService service = new PartnerEmailService(queue, gateway, recipients, copy,
+            "https://portal.example.test", mock(PartnerMailCredentials.class));
     private final Settings settings = new Settings(true, "from@example.test", "Test", 100, 500, 8);
     private final UUID profile = UUID.randomUUID();
     private final PartnerEmailEvent event = PartnerEmailEvent.profile("LEAD_WON", UUID.randomUUID(), "", profile);

@@ -31,10 +31,12 @@ public class PartnerEmailService {
     private final PartnerEmailRecipient recipients;
     private final PublishedRegistrationContentLookup publishedContent;
     private final URI portalUrl;
+    private final PartnerMailCredentials credentials;
 
     public PartnerEmailService(PartnerEmailQueue queue, PartnerMailGateway gateway, PartnerEmailRecipient recipients,
             PublishedRegistrationContentLookup publishedContent,
-            @Value("${partners.notifications.portal-url:}") String portalUrl) {
+            @Value("${partners.notifications.portal-url:}") String portalUrl, PartnerMailCredentials credentials) {
+        this.credentials = credentials;
         this.queue = queue;
         this.gateway = gateway;
         this.recipients = recipients;
@@ -53,6 +55,10 @@ public class PartnerEmailService {
     }
 
     public Status update(Settings update) {
+        return update(update, null);
+    }
+
+    public Status update(Settings update, String newKey) {
         if (update.hourlyLimit() < 1 || update.dailyLimit() < update.hourlyLimit()
                 || update.dailyLimit() > 1_000_000) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid email limits");
@@ -62,10 +68,12 @@ public class PartnerEmailService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid sender");
         }
         if (update.enabled() && (!validEmail(update.senderEmail()) || update.senderName().isBlank()
-                || !gateway.configured() || portalUrl == null)) {
+                || (newKey == null && !gateway.configured()) || portalUrl == null)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email provider is not configured");
         }
-        if (!queue.update(update)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Email settings have changed");
+        byte[] encryptedKey = newKey == null ? null : credentials.protect(newKey);
+        boolean updated = encryptedKey == null ? queue.update(update) : queue.update(update, encryptedKey);
+        if (!updated) throw new ResponseStatusException(HttpStatus.CONFLICT, "Email settings have changed");
         return status();
     }
 

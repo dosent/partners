@@ -228,3 +228,6 @@ databaseChangeLog:
   - include:
       file: 020-partner-email-notifications.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 021-smtp-bz-key-settings.yaml
+      relativeToChangelogFile: true

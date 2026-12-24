@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Profile("!auth-test")
 public class JdbcPartnerEmailQueue implements PartnerEmailQueue {
     private enum Query implements SqlQuery {
-        ENQUEUE_EMAIL, EMAIL_SETTINGS, LOCK_EMAIL_SETTINGS, UPDATE_EMAIL_SETTINGS, EMAIL_STATE_COUNTS,
+        ENQUEUE_EMAIL, EMAIL_SETTINGS, LOCK_EMAIL_SETTINGS, UPDATE_EMAIL_SETTINGS, EMAIL_PROVIDER_KEY, EMAIL_STATE_COUNTS,
         EXPIRE_EMAIL_CLAIMS, PRUNE_EMAIL_ATTEMPTS, EMAIL_QUOTA, NEXT_EMAIL, CLAIM_EMAIL,
         RESERVE_EMAIL_ATTEMPT, FINISH_EMAIL, PAUSE_EMAIL_PROVIDER, LAST_EMAIL_OUTCOME;
         public String resourcePath() {
@@ -38,11 +38,17 @@ public class JdbcPartnerEmailQueue implements PartnerEmailQueue {
         return queries.query(Query.EMAIL_SETTINGS, parameters(), (row, n) -> readSettings(row)).getFirst();
     }
 
-    @Override public boolean update(Settings settings) {
+    @Override public boolean update(Settings settings, byte[] encryptedKey) {
         return queries.update(Query.UPDATE_EMAIL_SETTINGS, parameters()
                 .addValue("enabled", settings.enabled()).addValue("from", settings.senderEmail())
                 .addValue("name", settings.senderName()).addValue("hourly", settings.hourlyLimit())
+                .addValue("key", encryptedKey, java.sql.Types.BINARY)
                 .addValue("daily", settings.dailyLimit()).addValue("version", settings.version())) == 1;
+    }
+
+    @Override public Optional<byte[]> encryptedKey() {
+        return Optional.ofNullable(queries.query(Query.EMAIL_PROVIDER_KEY, parameters(),
+                (row, n) -> row.getBytes(1)).getFirst());
     }
 
     @Override public Map<State, Long> counts() {
