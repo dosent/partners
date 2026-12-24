@@ -48,12 +48,19 @@ case " $* " in
 esac
 `, { mode: 0o755 });
   writeFileSync(join(bin, 'curl'), `#!/bin/bash
-case "$*" in
-  *write-out*"/api/v1/partners/me"*) if [[ $PORTAL_MODE == LANDING ]]; then printf 403; else printf 401; fi ;;
-  *write-out*"/api/v1/auth/staff/session"*) printf 401 ;;
-  *write-out*) exit 1 ;;
+case "${'${!#}'}" in
+  http://127.0.0.1:8088/*) ;;
+  https://vm-neshin-test.simbirsoft:8088/*)
+    [[ " $* " == *" --resolve vm-neshin-test.simbirsoft:8088:127.0.0.1 "* &&
+       " $* " == *" --cacert $HOME/.config/partner-portal/runtime-8088/tls/ca.crt "* &&
+       " $* " != *" --insecure "* ]] || exit 1 ;;
+  *) exit 1 ;;
 esac
-[[ "$*" == *http://127.0.0.1:8088/* ]]
+case "${'${!#}'}" in
+  */api/v1/auth/staff/session) printf 401 ;;
+  */) printf 200 ;;
+  *) exit 1 ;;
+esac
 `, { mode: 0o755 });
   return { root, config, currentConfig, nextConfig,
     calls: () => existsSync(log) ? readFileSync(log, 'utf8') : '',
@@ -83,6 +90,16 @@ test('accepts a healthy 8088 release in landing mode with partner access disable
   const f = fixture(t);
   const result = f.run(revision, { PORTAL_MODE: 'LANDING' });
   assert.equal(result.status, 0, result.stderr);
+});
+
+test('deploys an HTTPS runtime with certificate verification', (t) => {
+  const f = fixture(t);
+  f.config.services.frontend.ports[0].target = 443;
+  writeFileSync(f.currentConfig, JSON.stringify(f.config));
+  const result = f.run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(f.nextConfig, 'utf8')).services.frontend.ports,
+    f.config.services.frontend.ports);
 });
 
 test('restores the previous Compose config when the release fails to start', (t) => {
