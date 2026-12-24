@@ -75,6 +75,7 @@ export function PartnerEmailSettingsPage() {
       const result = await updatePartnerEmailSettings({
         enabled, senderEmail, senderName, hourlyLimit: Number(hourlyLimit),
         dailyLimit: Number(dailyLimit), expectedVersion: version,
+        ...(draft.portalUrl !== settings.portalUrl ? { portalUrl: (draft.portalUrl ?? '').trim() } : {}),
         ...(secure && smtpBzKey.trim() ? { smtpBzKey: smtpBzKey.trim() } : {}),
       });
       setSettings(result);
@@ -88,6 +89,8 @@ export function PartnerEmailSettingsPage() {
         setError('Для сохранения ключа SMTP.BZ откройте портал по HTTPS.');
       } else if (failure.code === 'SMTP_KEY_INVALID') {
         setError('Проверьте ключ SMTP.BZ. Он должен содержать только печатные символы ASCII без пробелов.');
+      } else if (failure.code === 'PORTAL_URL_INVALID') {
+        setError('Укажите HTTPS-адрес портала без пути, параметров и фрагмента.');
       } else if (failure.status === 409) {
         setConflict(true);
         setError('Настройки изменились или серверная конфигурация неполная. Загрузите текущие настройки.');
@@ -101,7 +104,7 @@ export function PartnerEmailSettingsPage() {
     }
   }
 
-  const configured = (settings?.apiKeyConfigured || (secure && smtpBzKey.trim())) && settings?.portalUrlConfigured;
+  const configured = (settings?.apiKeyConfigured || (secure && smtpBzKey.trim())) && (settings?.portalUrlConfigured || draft?.portalUrl?.trim());
   return <section className="portal-settings">
     <h1>Почтовые уведомления</h1>
     {error && <p className="staff-error" role="alert">{error}</p>}
@@ -112,7 +115,12 @@ export function PartnerEmailSettingsPage() {
         <fieldset disabled={busy || conflict}>
           <legend>Отправка через SMTP.BZ</legend>
           <p>Ключ SMTP.BZ: {settings.apiKeyConfigured ? 'настроен' : 'не настроен'}</p>
-          <p>HTTPS-адрес для ссылок в письмах: {settings.portalUrlConfigured ? 'настроен' : 'не настроен на сервере'}</p>
+          <label className="field">
+            <span>HTTPS-адрес для ссылок в письмах</span>
+            <input type="url" maxLength={2048} autoComplete="off" aria-describedby="portal-email-url-help"
+              value={draft.portalUrl ?? ''} onChange={event => change('portalUrl', event.target.value)}/>
+          </label>
+          <p id="portal-email-url-help">Очистите поле и сохраните настройки, чтобы использовать адрес сервера.</p>
           <label className="field">
             <span>Ключ SMTP.BZ</span>
             <input type="password" autoComplete="new-password" maxLength={512} disabled={!secure}

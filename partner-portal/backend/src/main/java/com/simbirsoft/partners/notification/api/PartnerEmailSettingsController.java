@@ -52,7 +52,8 @@ public class PartnerEmailSettingsController {
             throw new FieldValidationException("SMTP_KEY_INVALID", "smtpBzKey", "Invalid SMTP.BZ key");
         }
         return SettingsResponse.from(service.update(new Settings(update.enabled(), update.senderEmail().strip(),
-                update.senderName().strip(), update.hourlyLimit(), update.dailyLimit(), update.expectedVersion()),
+                update.senderName().strip(), update.hourlyLimit(), update.dailyLimit(), update.expectedVersion(),
+                update.portalUrl() == null ? null : update.portalUrl().strip()),
                 key.isEmpty() ? null : key));
     }
 
@@ -60,19 +61,21 @@ public class PartnerEmailSettingsController {
     public record SettingsRequest(@NotNull Boolean enabled, @NotNull @Size(max = 254) String senderEmail,
             @NotNull @Size(max = 120) String senderName, @NotNull @Min(1) @Max(1_000_000) Integer hourlyLimit,
             @NotNull @Min(1) @Max(1_000_000) Integer dailyLimit, @NotNull @Min(0) Long expectedVersion,
-            @Size(max = 512) @Schema(accessMode = Schema.AccessMode.WRITE_ONLY) String smtpBzKey) {
+            @Size(max = 512) @Schema(accessMode = Schema.AccessMode.WRITE_ONLY) String smtpBzKey,
+            @Size(max = 2048) @Schema(description = "HTTPS-адрес. Пустая строка сбрасывает сохранённый адрес")
+            String portalUrl) {
         @Override public String toString() { return "SettingsRequest[expectedVersion=" + expectedVersion + "]"; }
     }
 
     @Schema(description = "Настройки и состояние очереди без ключа и данных получателей")
     public record SettingsResponse(boolean enabled, String senderEmail, String senderName,
-            int hourlyLimit, int dailyLimit, long version, boolean apiKeyConfigured, boolean portalUrlConfigured,
+            int hourlyLimit, int dailyLimit, long version, boolean apiKeyConfigured, boolean portalUrlConfigured, String portalUrl,
             Map<State, Long> counts, String lastOutcome) {
         static SettingsResponse from(Status status) {
             var value = status.settings();
             return new SettingsResponse(value.enabled(), value.senderEmail(), value.senderName(),
                     value.hourlyLimit(), value.dailyLimit(), value.version(), status.apiKeyConfigured(),
-                    status.portalUrlConfigured(), status.counts(), status.lastOutcome());
+                    status.portalUrl() != null, status.portalUrl(), status.counts(), status.lastOutcome());
         }
     }
 }

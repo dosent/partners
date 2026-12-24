@@ -43,6 +43,7 @@ public class JdbcPartnerEmailQueue implements PartnerEmailQueue {
                 .addValue("enabled", settings.enabled()).addValue("from", settings.senderEmail())
                 .addValue("name", settings.senderName()).addValue("hourly", settings.hourlyLimit())
                 .addValue("key", encryptedKey, java.sql.Types.BINARY)
+                .addValue("portalUrl", settings.portalUrl(), java.sql.Types.VARCHAR)
                 .addValue("daily", settings.dailyLimit()).addValue("version", settings.version())) == 1;
     }
 
@@ -118,7 +119,7 @@ public class JdbcPartnerEmailQueue implements PartnerEmailQueue {
 
     private static Settings readSettings(ResultSet row) throws SQLException {
         return new Settings(row.getBoolean("enabled"), row.getString("sender_email"), row.getString("sender_name"),
-                row.getInt("hourly_limit"), row.getInt("daily_limit"), row.getLong("version"));
+                row.getInt("hourly_limit"), row.getInt("daily_limit"), row.getLong("version"), row.getString("portal_url"));
     }
 
     private Claim readClaim(ResultSet row, int n) throws SQLException {

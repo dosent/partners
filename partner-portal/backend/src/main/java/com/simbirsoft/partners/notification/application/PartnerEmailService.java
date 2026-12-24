@@ -5,6 +5,7 @@ import com.simbirsoft.partners.notification.application.PartnerEmailQueue.Claim;
 import com.simbirsoft.partners.notification.application.PartnerEmailQueue.Settings;
 import com.simbirsoft.partners.notification.application.PartnerEmailQueue.State;
 import com.simbirsoft.partners.partner.application.PartnerEmailRecipient;
+import com.simbirsoft.partners.shared.api.FieldValidationException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Locale;
@@ -30,7 +31,7 @@ public class PartnerEmailService {
     private final PartnerMailGateway gateway;
     private final PartnerEmailRecipient recipients;
     private final PublishedRegistrationContentLookup publishedContent;
-    private final URI portalUrl;
+    private final URI serverPortalUrl;
     private final PartnerMailCredentials credentials;
 
     public PartnerEmailService(PartnerEmailQueue queue, PartnerMailGateway gateway, PartnerEmailRecipient recipients,
@@ -41,7 +42,7 @@ public class PartnerEmailService {
         this.gateway = gateway;
         this.recipients = recipients;
         this.publishedContent = publishedContent;
-        this.portalUrl = parsePortalUrl(portalUrl);
+        this.serverPortalUrl = parsePortalUrl(portalUrl);
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
@@ -50,7 +51,9 @@ public class PartnerEmailService {
     }
 
     public Status status() {
-        return new Status(queue.settings(), gateway.configured(), portalUrl != null,
+        Settings settings = queue.settings();
+        URI address = effectivePortalUrl(settings.portalUrl());
+        return new Status(settings, gateway.configured(), address == null ? null : address.toASCIIString(),
                 queue.counts(), queue.lastOutcome().orElse(null));
     }
 
@@ -67,8 +70,11 @@ public class PartnerEmailService {
                 || update.senderName().codePoints().anyMatch(Character::isISOControl)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid sender");
         }
+        if (update.portalUrl() != null && !update.portalUrl().isBlank() && parsePortalUrl(update.portalUrl()) == null) {
+            throw new FieldValidationException("PORTAL_URL_INVALID", "portalUrl", "Invalid HTTPS portal URL");
+        }
         if (update.enabled() && (!validEmail(update.senderEmail()) || update.senderName().isBlank()
-                || (newKey == null && !gateway.configured()) || portalUrl == null)) {
+                || (newKey == null && !gateway.configured()) || !hasPortalUrlAfterUpdate(update))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email provider is not configured");
         }
         byte[] encryptedKey = newKey == null ? null : credentials.protect(newKey);
@@ -77,8 +83,19 @@ public class PartnerEmailService {
         return status();
     }
 
+    private boolean hasPortalUrlAfterUpdate(Settings update) {
+        if (update.portalUrl() != null) return effectivePortalUrl(update.portalUrl()) != null;
+        return serverPortalUrl != null || effectivePortalUrl(queue.settings().portalUrl()) != null;
+    }
+
+    private URI effectivePortalUrl(String saved) {
+        return saved == null || saved.isBlank() ? serverPortalUrl : parsePortalUrl(saved);
+    }
+
     public void deliverNext() {
-        if (gateway.configured() && portalUrl != null) queue.claim().ifPresent(this::deliver);
+        if (gateway.configured() && (serverPortalUrl != null || effectivePortalUrl(queue.settings().portalUrl()) != null)) {
+            queue.claim().ifPresent(this::deliver);
+        }
     }
 
     private void deliver(Claim claim) {
@@ -100,9 +117,17 @@ public class PartnerEmailService {
             return;
         }
         var sender = settings.get();
+        URI portalUrl = effectivePortalUrl(sender.portalUrl());
+        if (portalUrl == null) {
+            queue.finish(claim, State.CONFIGURATION, "CONFIGURATION_ERROR", false, CONFIGURATION_DELAY);
+            return;
+        }
         var template = copy.get();
+        URI destination = portalUrl.resolve(destination(event.type()));
+        String html = "<p>" + HtmlUtils.htmlEscape(template.body()) + "</p><p><a href=\""
+                + HtmlUtils.htmlEscape(destination.toASCIIString()) + "\">" + HtmlUtils.htmlEscape(template.link()) + "</a></p>";
         var outcome = gateway.send(new PartnerMailGateway.Message(sender.senderEmail(), sender.senderName(),
-                address.email(), template.subject(), template.html(), claim.id().toString()));
+                address.email(), template.subject(), html, claim.id().toString()));
         recordOutcome(claim, outcome);
     }
 
@@ -144,10 +169,7 @@ public class PartnerEmailService {
             String link = strings.getOrDefault("notifications.email.link", "").strip();
             if (subject.isEmpty() || subject.length() > 255 || subject.codePoints().anyMatch(Character::isISOControl)
                     || body.isEmpty() || link.isEmpty()) return Optional.empty();
-            URI destination = portalUrl.resolve(destination(type));
-            String html = "<p>" + HtmlUtils.htmlEscape(body) + "</p><p><a href=\""
-                    + HtmlUtils.htmlEscape(destination.toASCIIString()) + "\">" + HtmlUtils.htmlEscape(link) + "</a></p>";
-            return Optional.of(new Copy(subject, html));
+            return Optional.of(new Copy(subject, body, link));
         });
     }
 
@@ -163,7 +185,7 @@ public class PartnerEmailService {
         try {
             URI uri = URI.create(value.strip());
             return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null
-                    && uri.getRawQuery() == null && uri.getRawFragment() == null
+                    && uri.getPort() != 0 && uri.getPort() <= 65535 && uri.getRawQuery() == null && uri.getRawFragment() == null
                     && (uri.getPath().isEmpty() || uri.getPath().equals("/")) ? uri : null;
         } catch (IllegalArgumentException invalid) {
             return null;
@@ -174,7 +196,7 @@ public class PartnerEmailService {
         return value != null && value.length() <= 254 && EMAIL.matcher(value).matches();
     }
 
-    private record Copy(String subject, String html) {}
-    public record Status(Settings settings, boolean apiKeyConfigured, boolean portalUrlConfigured,
+    private record Copy(String subject, String body, String link) {}
+    public record Status(Settings settings, boolean apiKeyConfigured, String portalUrl,
             Map<State, Long> counts, String lastOutcome) {}
 }

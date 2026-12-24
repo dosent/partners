@@ -104,6 +104,21 @@ class JdbcPartnerEmailQueueTest {
         assertThat(queue.encryptedKey().orElseThrow()).containsExactly(1, 2, 3);
     }
 
+    @Test
+    void savesKeepsAndClearsThePortalUrlUsingTheSettingsVersion() {
+        var url = "https://portal.example.test:8088";
+        var update = new Settings(false, "", "", 100, 500, queue.settings().version(), url);
+        assertThat(queue.update(update)).isTrue();
+        assertThat(queue.settings().portalUrl()).isEqualTo(url);
+        assertThat(queue.update(new Settings(false, "", "", 100, 500, update.version(), ""))).isFalse();
+
+        assertThat(queue.update(new Settings(false, "", "", 100, 500, queue.settings().version()))).isTrue();
+        assertThat(queue.settings().portalUrl()).isEqualTo(url);
+
+        assertThat(queue.update(new Settings(false, "", "", 100, 500, queue.settings().version(), ""))).isTrue();
+        assertThat(queue.settings().portalUrl()).isNull();
+    }
+
     private Settings enable(int hourly, int daily) {
         var settings = new Settings(true, "from@example.test", "Test", hourly, daily, queue.settings().version());
         assertThat(queue.update(settings)).isTrue();

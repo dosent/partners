@@ -87,3 +87,39 @@ test('workspace retains long role rows, settings error and localized candidate l
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
 });
+
+test('system administrator saves and resets the email portal address', async ({ page }) => {
+  await mockStaff(page);
+  const fallback = 'https://portal.example.test';
+  let settings = {
+    enabled: false, senderEmail: '', senderName: '', hourlyLimit: 100, dailyLimit: 500,
+    version: 1, apiKeyConfigured: true, portalUrlConfigured: true, portalUrl: fallback, counts: {},
+  };
+  const writes = [];
+  await page.route('**/api/v1/auth/csrf', route => route.fulfill({ json: { token: 'test-csrf-token' } }));
+  await page.route('**/api/v1/admin/partner-email-settings', route => {
+    if (route.request().method() === 'PUT') {
+      const update = route.request().postDataJSON();
+      writes.push(update);
+      settings = { ...settings, version: settings.version + 1, portalUrl: update.portalUrl || fallback };
+    }
+    return route.fulfill({ json: settings });
+  });
+
+  await page.goto('/staff/email-notifications');
+  const address = page.getByLabel('HTTPS-адрес для ссылок в письмах');
+  const save = page.getByRole('button', { name: 'Сохранить настройки' });
+  await expect(address).toHaveValue(fallback);
+
+  const custom = 'https://stand.example.test:8088';
+  await address.fill(custom);
+  await save.click();
+  await expect(page.getByText('Настройки сохранены.')).toBeVisible();
+  expect(writes[0]).toMatchObject({ portalUrl: custom, expectedVersion: 1 });
+  await expect(address).toHaveValue(custom);
+
+  await address.clear();
+  await save.click();
+  await expect(address).toHaveValue(fallback);
+  expect(writes[1]).toMatchObject({ portalUrl: '', expectedVersion: 2 });
+});

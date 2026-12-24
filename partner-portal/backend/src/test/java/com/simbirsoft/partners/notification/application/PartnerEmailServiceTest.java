@@ -114,6 +114,30 @@ class PartnerEmailServiceTest {
                 .hasMessageContaining("Email settings have changed");
     }
 
+    @Test
+    void deliveryUsesTheSavedPortalAddressFromTheReservedSettings() {
+        prepare(event, 0, "owner@example.test", "EN");
+        var saved = new Settings(true, "from@example.test", "Test", 100, 500, 9,
+                "https://new-portal.example.test:8088");
+        when(queue.reserve(any())).thenReturn(Optional.of(saved));
+        when(gateway.send(any())).thenReturn(new Outcome(Result.ACCEPTED));
+
+        service.deliverNext();
+
+        var message = ArgumentCaptor.forClass(PartnerMailGateway.Message.class);
+        verify(gateway).send(message.capture());
+        assertThat(message.getValue().html()).contains("https://new-portal.example.test:8088/?section=leads");
+    }
+
+    @Test
+    void rejectsAnInvalidPortalAddressBeforeWritingEvenWhenDeliveryIsDisabled() {
+        var invalid = new Settings(false, "", "", 100, 500, 8, "http://portal.example.test");
+        assertThatThrownBy(() -> service.update(invalid))
+                .isInstanceOf(com.simbirsoft.partners.shared.api.FieldValidationException.class)
+                .hasMessageContaining("Invalid HTTPS portal URL");
+        verifyNoInteractions(queue);
+    }
+
     private Claim prepare(PartnerEmailEvent value, int attempts, String email, String locale) {
         var claim = new Claim(UUID.randomUUID(), UUID.randomUUID(), value, attempts);
         when(queue.claim()).thenReturn(Optional.of(claim));
