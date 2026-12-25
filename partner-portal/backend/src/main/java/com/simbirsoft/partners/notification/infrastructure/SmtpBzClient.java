@@ -6,6 +6,8 @@ import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
@@ -19,6 +21,8 @@ import org.springframework.web.reactive.function.client.WebClient;
 @Profile("!auth-test")
 public class SmtpBzClient implements PartnerMailGateway {
     private static final String ENDPOINT = "https://api.smtp.bz/v1/smtp/send";
+    private static final Duration MAX_RETRY_AFTER = Duration.ofHours(24);
+    private static final Logger LOG = LoggerFactory.getLogger(SmtpBzClient.class);
     private final WebClient client;
     private final Supplier<String> keySupplier;
 
@@ -79,14 +83,22 @@ public class SmtpBzClient implements PartnerMailGateway {
         String value = headers.getFirst(HttpHeaders.RETRY_AFTER);
         if (value == null) return Duration.ofHours(1);
         try {
-            return Duration.ofSeconds(Math.max(60, Long.parseLong(value)));
+            return clampRetryAfter(Duration.ofSeconds(Math.max(60, Long.parseLong(value))));
         } catch (NumberFormatException ignored) {
             try {
                 Duration delay = Duration.between(Instant.now(), ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant());
-                return delay.compareTo(Duration.ofMinutes(1)) < 0 ? Duration.ofMinutes(1) : delay;
+                return clampRetryAfter(delay.compareTo(Duration.ofMinutes(1)) < 0 ? Duration.ofMinutes(1) : delay);
             } catch (java.time.format.DateTimeParseException invalid) {
                 return Duration.ofHours(1);
             }
         }
+    }
+
+    private static Duration clampRetryAfter(Duration delay) {
+        if (delay.compareTo(MAX_RETRY_AFTER) > 0) {
+            LOG.warn("[FIX] Retry-After {} exceeds maximum, clamped to {}", delay, MAX_RETRY_AFTER);
+            return MAX_RETRY_AFTER;
+        }
+        return delay;
     }
 }

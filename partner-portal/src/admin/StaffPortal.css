@@ -68,7 +68,7 @@
 .staff-cabinet-group a:hover { background: var(--ui-background); }
 .staff-cabinet-group a[aria-current="page"] {
   color: var(--ui-primary-hover);
-  background: #e8f0ff;
+  background: var(--ui-active-surface);
   font-weight: 600;
 }
 

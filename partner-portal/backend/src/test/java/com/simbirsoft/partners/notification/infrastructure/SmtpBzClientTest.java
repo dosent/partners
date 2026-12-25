@@ -5,6 +5,10 @@ import com.simbirsoft.partners.notification.application.PartnerMailGateway.Messa
 import com.simbirsoft.partners.notification.application.PartnerMailGateway.Result;
 import java.net.ConnectException;
 import java.time.Duration;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import javax.net.ssl.SSLHandshakeException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -47,5 +51,28 @@ class SmtpBzClientTest {
                 Mono.error(new java.io.IOException())), () -> "synthetic-key");
         assertThat(refused.send(MESSAGE).result()).isEqualTo(Result.TEMPORARY_FAILURE);
         assertThat(unknown.send(MESSAGE).result()).isEqualTo(Result.UNCERTAIN);
+    }
+
+    @Test
+    void tlsHandshakeFailureStaysUncertainToAvoidUnsafeResend() {
+        var client = new SmtpBzClient(WebClient.builder().exchangeFunction(request ->
+                Mono.error(new RuntimeException(new SSLHandshakeException("certificate expired")))),
+                () -> "synthetic-key");
+        assertThat(client.send(MESSAGE).result()).isEqualTo(Result.UNCERTAIN);
+    }
+
+    @Test
+    void capsExcessiveRetryAfterValuesToAvoidHaltingDelivery() {
+        var numeric = new SmtpBzClient(WebClient.builder().exchangeFunction(request -> Mono.just(
+                ClientResponse.create(HttpStatus.TOO_MANY_REQUESTS)
+                        .header(HttpHeaders.RETRY_AFTER, "4102444800").build())), () -> "synthetic-key");
+        assertThat(numeric.send(MESSAGE).retryAfter()).isEqualTo(Duration.ofHours(24));
+
+        var farFuture = DateTimeFormatter.RFC_1123_DATE_TIME.format(
+                ZonedDateTime.now(ZoneOffset.UTC).plusYears(10));
+        var date = new SmtpBzClient(WebClient.builder().exchangeFunction(request -> Mono.just(
+                ClientResponse.create(HttpStatus.TOO_MANY_REQUESTS)
+                        .header(HttpHeaders.RETRY_AFTER, farFuture).build())), () -> "synthetic-key");
+        assertThat(date.send(MESSAGE).retryAfter()).isEqualTo(Duration.ofHours(24));
     }
 }

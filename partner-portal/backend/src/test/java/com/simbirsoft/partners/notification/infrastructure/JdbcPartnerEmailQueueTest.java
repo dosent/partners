@@ -80,7 +80,7 @@ class JdbcPartnerEmailQueueTest {
     }
 
     @Test
-    void staleWorkerIsQuarantinedAndDisabledQueueKeepsPendingRows() {
+    void staleWorkerCannotFinishExpiredClaimAndDisabledQueueKeepsPendingRows() {
         enable(100, 500);
         queue.enqueue(PartnerEmailEvent.profile("LEAD_CREATED", UUID.randomUUID(), "", UUID.randomUUID()));
         queue.enqueue(PartnerEmailEvent.profile("LEAD_CREATED", UUID.randomUUID(), "", UUID.randomUUID()));
@@ -91,7 +91,42 @@ class JdbcPartnerEmailQueueTest {
         jdbc.update("UPDATE partner_email_outbox SET due_at = now() WHERE id = ?", claim.id());
         assertThat(queue.claim()).isEmpty();
         queue.finish(claim, State.ACCEPTED, "ACCEPTED", true, Duration.ZERO);
-        assertThat(queue.counts()).containsEntry(State.UNCERTAIN, 1L).containsEntry(State.QUEUED, 1L);
+        assertThat(queue.counts()).containsEntry(State.QUEUED, 2L);
+    }
+
+    @Test
+    void interruptedClaimWithoutReservedAttemptReturnsToQueue() {
+        enable(100, 500);
+        var contact = new byte[]{1, 2, 3};
+        queue.enqueue(PartnerEmailEvent.contact(UUID.randomUUID(), UUID.randomUUID().toString(), contact, "RU"));
+        var claim = queue.claim().orElseThrow();
+        var settings = queue.settings();
+        queue.update(new Settings(false, settings.senderEmail(), settings.senderName(), 100, 500, settings.version()));
+        jdbc.update("UPDATE partner_email_outbox SET due_at = now() WHERE id = ?", claim.id());
+        assertThat(queue.claim()).isEmpty();
+
+        var row = jdbc.queryForMap(
+                "SELECT state, outcome, previous_contact FROM partner_email_outbox WHERE id = ?", claim.id());
+        assertThat(row.get("state")).isEqualTo("QUEUED");
+        assertThat(row.get("outcome")).isEqualTo("WORKER_INTERRUPTED");
+        assertThat((byte[]) row.get("previous_contact")).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void interruptedClaimAfterReservedAttemptIsQuarantinedAndClearsPreviousContact() {
+        enable(100, 500);
+        queue.enqueue(PartnerEmailEvent.contact(UUID.randomUUID(), UUID.randomUUID().toString(),
+                new byte[]{4, 5}, "RU"));
+        var claim = queue.claim().orElseThrow();
+        assertThat(queue.reserve(claim)).isPresent();
+        jdbc.update("UPDATE partner_email_outbox SET due_at = now() WHERE id = ?", claim.id());
+        assertThat(queue.claim()).isEmpty();
+
+        var row = jdbc.queryForMap(
+                "SELECT state, outcome, previous_contact FROM partner_email_outbox WHERE id = ?", claim.id());
+        assertThat(row.get("state")).isEqualTo("UNCERTAIN");
+        assertThat(row.get("outcome")).isEqualTo("WORKER_INTERRUPTED");
+        assertThat(row.get("previous_contact")).isNull();
     }
 
     @Test

@@ -7,6 +7,7 @@ const counts = [
   ['SENDING', 'Отправляются'],
   ['ACCEPTED', 'Приняты SMTP.BZ'],
   ['CONFIGURATION', 'Ожидают настройки'],
+  ['SUPPRESSED', 'Пропущены'],
   ['FAILED', 'Не отправлены'],
   ['UNCERTAIN', 'Требуют проверки'],
 ];

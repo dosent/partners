@@ -11,6 +11,8 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Repository;
@@ -19,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 @Profile("!auth-test")
 public class JdbcPartnerEmailQueue implements PartnerEmailQueue {
+    private static final Logger LOG = LoggerFactory.getLogger(JdbcPartnerEmailQueue.class);
+
     private enum Query implements SqlQuery {
         ENQUEUE_EMAIL, EMAIL_SETTINGS, LOCK_EMAIL_SETTINGS, UPDATE_EMAIL_SETTINGS, EMAIL_PROVIDER_KEY, EMAIL_STATE_COUNTS,
         EXPIRE_EMAIL_CLAIMS, PRUNE_EMAIL_ATTEMPTS, EMAIL_QUOTA, NEXT_EMAIL, CLAIM_EMAIL,
@@ -75,7 +79,11 @@ public class JdbcPartnerEmailQueue implements PartnerEmailQueue {
     @Override @Transactional
     public Optional<Claim> claim() {
         LockedSettings locked = lockSettings();
-        queries.update(Query.EXPIRE_EMAIL_CLAIMS, parameters());
+        int expired = queries.update(Query.EXPIRE_EMAIL_CLAIMS, parameters());
+        if (expired > 0) {
+            LOG.info("[FIX] Expired {} interrupted partner email claim(s); reserved attempts stay UNCERTAIN, unreserved return to QUEUED",
+                    expired);
+        }
         queries.update(Query.PRUNE_EMAIL_ATTEMPTS, parameters());
         if (!canSend(locked)) return Optional.empty();
         var claim = queries.query(Query.NEXT_EMAIL, parameters(), this::readClaim).stream().findFirst();
