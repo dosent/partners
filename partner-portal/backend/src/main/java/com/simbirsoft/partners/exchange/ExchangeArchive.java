@@ -5,15 +5,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.Set;
 import java.util.UUID;
 import java.util.zip.ZipInputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 public final class ExchangeArchive {
     private static final long MAX_BYTES = 100L * 1024 * 1024;
@@ -27,7 +31,11 @@ public final class ExchangeArchive {
 
     /** Reads the ZIP payload after the caller has verified the transport envelope. */
     public static Package read(InputStream input, ObjectMapper mapper) throws IOException {
-        Map<String, byte[]> files = readEntries(input);
+        return validate(readEntries(input), mapper);
+    }
+
+    private static Package validate(Map<String, byte[]> entries, ObjectMapper mapper) throws IOException {
+        Map<String, byte[]> files = new HashMap<>(entries);
         byte[] manifestBytes = files.remove("manifest.json");
         JsonNode manifest = mapper.readTree(manifestBytes);
         byte[] employeeBytes = files.remove("employees.json");
@@ -45,6 +53,8 @@ public final class ExchangeArchive {
         requireDigest(checksums, "manifest.json", manifestBytes);
         requireDigest(checksums, "employees.json", employeeBytes);
         for (var entry : files.entrySet()) {
+            require(entry.getKey().matches("attachments/[A-Za-z0-9_-]{1,100}/[A-Za-z0-9_-]{1,100}\\.(pdf|docx)"),
+                    "Invalid attachment path");
             requireDigest(checksums, entry.getKey(), entry.getValue());
         }
         Set<String> employeesSeen = new HashSet<>();
@@ -71,6 +81,31 @@ public final class ExchangeArchive {
         }
         require(references.equals(files.keySet()), "Unreferenced attachments");
         return new Package(uuid(manifest, "packageId"), employees, Map.copyOf(files));
+    }
+
+    /** Writes a validated ZIP payload. Authentication and encryption belong to the transport envelope. */
+    public static void write(OutputStream output, ObjectMapper mapper, JsonNode manifest,
+            JsonNode employees, Map<String, byte[]> attachments) throws IOException {
+        Map<String, byte[]> files = new TreeMap<>(attachments);
+        require(METADATA.stream().noneMatch(files::containsKey), "Attachment uses reserved name");
+        files.put("manifest.json", mapper.writeValueAsBytes(manifest));
+        files.put("employees.json", mapper.writeValueAsBytes(employees));
+        var checksums = mapper.createObjectNode();
+        files.forEach((name, bytes) -> checksums.put(name, digest(bytes)));
+        files.put("checksums.json", mapper.writeValueAsBytes(checksums));
+        require(files.size() <= MAX_ENTRIES && files.values().stream().allMatch(b -> b.length <= MAX_FILE_BYTES)
+                && files.values().stream().mapToLong(b -> b.length).sum() <= MAX_BYTES,
+                "Uncompressed size limit exceeded");
+        validate(files, mapper);
+        try (var zip = new ZipOutputStream(output)) {
+            for (var entry : files.entrySet()) {
+                var member = new ZipEntry(entry.getKey());
+                member.setTimeLocal(java.time.LocalDateTime.of(2000, 1, 1, 0, 0));
+                zip.putNextEntry(member);
+                zip.write(entry.getValue());
+                zip.closeEntry();
+            }
+        }
     }
 
     private static Map<String, byte[]> readEntries(InputStream input) throws IOException {
@@ -109,7 +144,7 @@ public final class ExchangeArchive {
         require(digest(bytes).equals(checksums.path(name).asText()), "Checksum mismatch: " + name);
     }
 
-    private static String digest(byte[] bytes) {
+    static String digest(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (NoSuchAlgorithmException ex) {

@@ -14,5 +14,7 @@ export function candidateText(content) {
   const strings = content?.strings;
   if (!CANDIDATE_TEXT_KEYS.every(key => typeof strings?.[`candidates.${key}`] === 'string' && strings[`candidates.${key}`].trim())) return null;
   return { ...Object.fromEntries(CANDIDATE_TEXT_KEYS.map(key => [key, strings[`candidates.${key}`]])),
+    exchangeUpload: strings['candidates.exchangeUpload']?.trim(),
+    exchangeReceipt: strings['candidates.exchangeReceipt']?.trim(),
     fullName: strings[CANDIDATE_FULL_NAME_KEY]?.trim() || 'ФИО' };
 }

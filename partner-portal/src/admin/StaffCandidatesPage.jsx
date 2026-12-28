@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ArrowClockwise, Plus } from '@phosphor-icons/rea
 import { getRegistrationContent } from '../api/partnerRegistrationApi';
 import { createCandidate, downloadCandidateCv, getCandidate, getCandidates, replaceCandidateCv, updateCandidate } from '../api/staffCandidatesApi.js';
 import { createRequestId } from '../utils/requestId.js';
+import { CandidateExchangeImport } from './CandidateExchangeImport.jsx';
 import { CandidateForm, validCandidateFile } from './CandidateForm';
 import { candidateText } from './candidateContent.js';
 import './StaffCandidatesPage.css';
@@ -180,6 +181,8 @@ export function StaffCandidatesPage({ session }) {
       </div>
     </header>
     {error && <p className="staff-error" role="alert">{error}</p>}
+    {view === 'list' && text.exchangeUpload && text.exchangeReceipt &&
+      <CandidateExchangeImport text={text} onImported={() => setRefresh(value => value + 1)}/>}
     {notice && <p className="staff-success" role="status">{notice}</p>}
     {(view === 'create' || view === 'edit') && <CandidateForm key={view === 'create' ? 'create' : selected.id}
       initialValue={view === 'edit' ? selected : pending?.profile} text={text} busy={busy} fieldErrors={fieldErrors} uncertain={uncertain} retryNeedsFile={uncertain && !createAttempt.current?.cv}

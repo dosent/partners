@@ -51,3 +51,17 @@ export async function downloadCandidateCv(id) {
   if (!response.ok) await decode(response);
   return response.blob();
 }
+
+export async function uploadCandidateExchange(file) {
+  const headers = await csrfHeaders();
+  const response = await fetch(`${API}/exchange/packages`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { ...headers, 'Content-Type': 'application/octet-stream' },
+    body: file,
+  });
+  if (!response.ok) await decode(response);
+  const filename = response.headers.get('Content-Disposition')?.match(/receipt-[0-9a-f-]{36}\.pex/)?.[0]
+    ?? 'receipt.pex';
+  return { blob: await response.blob(), filename };
+}

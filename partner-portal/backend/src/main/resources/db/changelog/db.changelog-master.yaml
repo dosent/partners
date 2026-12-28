@@ -234,3 +234,6 @@ databaseChangeLog:
   - include:
       file: 022-partner-email-portal-url.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 023-candidate-exchange.yaml
+      relativeToChangelogFile: true

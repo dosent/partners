@@ -1,0 +1,20 @@
+databaseChangeLog:
+  - changeSet:
+      id: 023-candidate-exchange
+      author: partners
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE candidate_exchange_employee (
+                employee_id varchar(100) PRIMARY KEY,
+                candidate_id uuid UNIQUE,
+                applied_version bigint NOT NULL DEFAULT 0,
+                last_operation uuid,
+                archived boolean NOT NULL DEFAULT false
+              );
+              CREATE TABLE candidate_exchange_operation (
+                operation_id uuid PRIMARY KEY,
+                employee_id varchar(100) NOT NULL REFERENCES candidate_exchange_employee(employee_id),
+                fingerprint varchar(64) NOT NULL,
+                result text NOT NULL
+              );

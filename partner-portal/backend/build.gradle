@@ -93,3 +93,12 @@ tasks.withType(Test).configureEach {
 tasks.named('jar') {
     enabled = false
 }
+
+tasks.register('bootJarExchange', BootJar) {
+    group = 'build'
+    description = 'Builds the standalone Partners Exchange application.'
+    archiveClassifier = 'exchange'
+    mainClass = 'com.simbirsoft.partners.exchange.standalone.ExchangeApplication'
+    targetJavaVersion = JavaVersion.VERSION_21
+    classpath = sourceSets.main.runtimeClasspath
+}
