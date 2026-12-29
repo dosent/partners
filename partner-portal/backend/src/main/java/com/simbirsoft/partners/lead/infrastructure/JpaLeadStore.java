@@ -11,6 +11,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.context.annotation.Profile;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +31,22 @@ class JpaLeadStore implements LeadStore {
         return record.toDomain();
     }
     @Override @Transactional(readOnly=true) public Optional<Lead> findAny(UUID id) { return leads.findById(id).map(LeadRecord::toDomain); }
+    @Override
+    @Transactional
+    public void attachJiraIssue(UUID id, String jiraIssueKey) {
+        LeadRecord lead = leads.findForUpdateById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (jiraIssueKey.equals(lead.jiraIssueKey)) return;
+        if (lead.jiraIssueKey != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "К лиду уже привязана другая задача SA");
+        }
+        String inWork = LeadStatus.IN_WORK.name();
+        if (!inWork.equals(lead.status) && !history.existsByLeadIdAndStatus(id, inWork)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Привязка доступна после перевода лида в работу");
+        }
+        lead.jiraIssueKey = jiraIssueKey;
+    }
+
     @Override @Transactional public Lead changeStatus(UUID id,LeadStatus expected,LeadStatus next,String changedBy,Instant changedAt,String jiraIssueKey) {
         LeadRecord record=leads.findForUpdateById(id).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
         if (!LeadStatus.valueOf(record.status).equals(expected))

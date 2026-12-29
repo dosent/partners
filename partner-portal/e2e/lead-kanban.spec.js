@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -13,6 +14,17 @@ const api = {
   leadsWithAttachment: '/api/v1/partner/leads/with-attachment',
   board: '/api/v1/partner/leads/board',
 };
+
+function simulateLeadWithoutJiraIssue(id) {
+  const result = execFileSync('docker', [
+    'compose', '-f', 'compose.e2e.yaml', 'exec', '-T', 'postgres',
+    'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-v', `lead_id=${id}`, '-U', 'partners_e2e', '-d', 'partners_e2e',
+  ], {
+    input: "UPDATE partner_lead SET jira_issue_key = NULL WHERE id = :'lead_id';",
+    encoding: 'utf8',
+  });
+  expect(result.trim()).toBe('UPDATE 1');
+}
 
 async function csrfHeaders(request) {
   const response = await request.get('/api/v1/auth/csrf');
@@ -748,6 +760,10 @@ test('approved partner creates and manages leads on the Kanban board safely', as
       { data: { status: 'QUALIFICATION' }, headers: unassignedCsrfHeaders },
     );
     expect(forbiddenStatusResponse.status()).toBe(403);
+    const attachPath = `/api/v1/admin/leads/${createdLead.id}/jira-issue`;
+    const forbiddenAttach = await unassignedStaffContext.request.post(attachPath,
+      { data: { jiraIssueKey: 'SA-343' }, headers: unassignedCsrfHeaders });
+    expect(forbiddenAttach.status()).toBe(403);
     expect(await forbiddenStatusResponse.text()).not.toContain(primaryLead.companyName);
     const forbiddenQueueResponse = await unassignedStaffContext.request.get('/api/v1/admin/leads');
     expect(forbiddenQueueResponse.status()).toBe(403);
@@ -770,6 +786,9 @@ test('approved partner creates and manages leads on the Kanban board safely', as
     await expect(saveStatus).toBeDisabled();
     const statusPath = `/api/v1/admin/leads/${createdLead.id}/status`;
     const staffHeaders = await csrfHeaders(staffContext.request);
+    const attachIssue = jiraIssueKey => staffContext.request.post(attachPath,
+      { data: { jiraIssueKey }, headers: staffHeaders });
+    expect((await attachIssue('SA-343')).status()).toBe(409);
     for (const data of [{ status: 'IN_WORK' }, { status: 'IN_WORK', jiraIssueKey: 'OTHER-123' }]) {
       const rejected = await staffContext.request.post(statusPath, { data, headers: staffHeaders });
       expect(rejected.status()).toBe(400);
@@ -812,6 +831,31 @@ test('approved partner creates and manages leads on the Kanban board safely', as
     expect(updatedDetails.history.some(item => item.status === 'QUALIFICATION')).toBe(true);
     expect(updatedDetails.messages.some(item => item.body === publicReply)).toBe(true);
     expect(updatedDetails.messages.some(item => item.body === internalNote)).toBe(false);
+
+    simulateLeadWithoutJiraIssue(createdLead.id);
+    await staffPage.reload();
+    await staffPage.getByRole('button', { name: `Открыть лид ${primaryLead.companyName}` }).click();
+    await staffPage.getByRole('button', { name: 'Привязать задачу SA' }).click();
+    const saveKey = staffPage.getByRole('button', { name: 'Сохранить ключ' });
+    await expect(saveKey).toBeDisabled();
+    expect((await attachIssue('OTHER-90')).status()).toBe(400);
+    await staffPage.getByLabel('Ключ задачи SA').fill('sa-666');
+    await saveKey.click();
+    await expect(staffPage.getByText('SA-666', { exact: true })).toBeVisible();
+    expect((await attachIssue('sa-666')).status()).toBe(204);
+    expect((await attachIssue('SA-667')).status()).toBe(409);
+    const attached = await (await staffContext.request.get(`/api/v1/admin/leads/${createdLead.id}`)).json();
+    expect(attached).toMatchObject({ status: 'IN_WORK', jiraIssueKey: 'SA-666', history: staffLead.history });
+    const partnerWithAttachment = await (await approvedPartner.context.request.get(`${api.leads}/${createdLead.id}`)).json();
+    expect(partnerWithAttachment).not.toHaveProperty('jiraIssueKey');
+
+    const closeLead = await staffContext.request.post(statusPath, { data: { status: 'WON' }, headers: staffHeaders });
+    expect(closeLead.ok()).toBeTruthy();
+    simulateLeadWithoutJiraIssue(createdLead.id);
+    expect((await attachIssue('SA-668')).status()).toBe(204);
+    const closedWithIssue = await (await staffContext.request.get(`/api/v1/admin/leads/${createdLead.id}`)).json();
+    expect(closedWithIssue).toMatchObject({ status: 'WON', jiraIssueKey: 'SA-668' });
+    expect(closedWithIssue.history.map(item => item.status)).toEqual([...attached.history.map(item => item.status), 'WON']);
 
     // A second approved partner cannot enumerate or read this lead or its conversation.
     const second = syntheticPartnerData();

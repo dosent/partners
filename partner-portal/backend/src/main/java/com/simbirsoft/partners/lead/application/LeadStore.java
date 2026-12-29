@@ -13,6 +13,7 @@ public interface LeadStore {
     Lead save(Lead lead);
     Optional<Lead> findOwned(UUID id, UUID ownerProfileId);
     Optional<Lead> findAny(UUID id);
+    void attachJiraIssue(UUID id, String jiraIssueKey);
     Lead changeStatus(UUID id, LeadStatus expectedStatus, LeadStatus nextStatus, String changedBy, Instant changedAt, String jiraIssueKey);
     Page findPage(UUID ownerProfileId, List<LeadStatus> statuses, String query, Instant updatedFrom, Instant updatedTo,
             Instant beforeUpdatedAt, UUID beforeId, int limit);

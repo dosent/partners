@@ -98,18 +98,26 @@ public class LeadService implements LeadPartnerContextLookup {
         Lead current = leads.findAny(id).orElseThrow(() -> notFound());
         if (!current.status().canTransitionTo(nextStatus))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Lead status transition is not allowed");
-        String issueKey = null;
-        if (nextStatus == LeadStatus.IN_WORK) {
-            issueKey = jiraIssueKey == null ? "" : jiraIssueKey.strip().toUpperCase(Locale.ROOT);
-            if (!issueKey.matches("SA-[1-9][0-9]{0,28}")) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A valid SA issue key is required");
-            }
-        }
+        String issueKey = nextStatus == LeadStatus.IN_WORK ? normalizeJiraIssueKey(jiraIssueKey) : null;
         Instant changedAt = Instant.now();
         Lead updated = leads.changeStatus(id, current.status(), nextStatus, actor.username(), changedAt, issueKey);
         events.publishEvent(PartnerEmailEvent.profile("LEAD_" + nextStatus.name(), id,
                 changedAt.toString(), current.ownerProfileId()));
         return updated;
+    }
+
+    @Transactional
+    public void attachJiraIssue(StaffPrincipal actor, UUID id, String jiraIssueKey) {
+        requireStaff(actor);
+        leads.attachJiraIssue(id, normalizeJiraIssueKey(jiraIssueKey));
+    }
+
+    private static String normalizeJiraIssueKey(String jiraIssueKey) {
+        String key = jiraIssueKey == null ? "" : jiraIssueKey.strip().toUpperCase(Locale.ROOT);
+        if (!key.matches("SA-[1-9][0-9]{0,28}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Укажите ключ задачи SA, например SA-343");
+        }
+        return key;
     }
 
     @Transactional(readOnly = true)

@@ -54,6 +54,15 @@ public class AdminLeadController {
         return LeadCardResponse.from(service.changeStatus(leadId,request.status(),request.jiraIssueKey(),actor));
     }
 
+    @PostMapping("/{leadId}/jira-issue")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary="Привязать задачу SA без изменения статуса лида")
+    public void attachJiraIssue(@PathVariable UUID leadId,
+            @Valid @RequestBody AttachLeadJiraIssueRequest request,
+            @AuthenticationPrincipal StaffPrincipal actor) {
+        service.attachJiraIssue(actor, leadId, request.jiraIssueKey());
+    }
+
     @PostMapping("/{leadId}/messages")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary="Добавить внутренний или видимый партнёру комментарий")

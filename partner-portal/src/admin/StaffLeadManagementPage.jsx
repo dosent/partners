@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowClockwise, ClipboardText } from '@phosphor-icons/react';
-import { changeStaffLeadStatus, getStaffLead, getStaffLeadQueue, sendStaffLeadMessage } from '../api/staffLeadsApi';
+import { attachStaffLeadJiraIssue, changeStaffLeadStatus, getStaffLead, getStaffLeadQueue, sendStaffLeadMessage } from '../api/staffLeadsApi';
 
 const PAGE_SIZE = 20;
 const statuses = ['NEW', 'QUALIFICATION', 'DUPLICATE_REVIEW', 'IN_WORK', 'WON', 'LOST', 'REJECTED'];
@@ -28,6 +28,9 @@ export function StaffLeadManagementPage({ session }) {
   const [status, setStatus] = useState('');
   const [nextStatus, setNextStatus] = useState('');
   const [jiraIssueKey, setJiraIssueKey] = useState('');
+  const [attachingJiraIssue, setAttachingJiraIssue] = useState(false);
+  const canAttachJiraIssue = detail && !detail.jiraIssueKey
+    && (detail.status === 'IN_WORK' || detail.history?.some(event => event.status === 'IN_WORK'));
   const needsJiraIssue = nextStatus === 'IN_WORK' && detail?.status !== nextStatus;
   const validJiraIssue = /^SA-[1-9][0-9]{0,28}$/i.test(jiraIssueKey.trim());
   const [message, setMessage] = useState('');
@@ -48,7 +51,7 @@ export function StaffLeadManagementPage({ session }) {
   useEffect(() => { if (canManage && !detail) loadQueue(0); }, [canManage, detail, loadQueue]);
 
   async function openLead(id) {
-    setBusy(true); setError(''); setNotice(''); setDetail(null); setJiraIssueKey('');
+    setBusy(true); setError(''); setNotice(''); setDetail(null); setJiraIssueKey(''); setAttachingJiraIssue(false);
     try {
       const selected = await getStaffLead(id);
       setDetail(selected); setNextStatus(selected.status);
@@ -65,6 +68,19 @@ export function StaffLeadManagementPage({ session }) {
       setDetail(updated); setNextStatus(updated.status);
       setNotice('Статус сохранён. Изменение добавлено в историю лида.');
       await loadQueue(page);
+    } catch (requestError) { setError(requestError.message); }
+    finally { setBusy(false); }
+  }
+
+  async function saveJiraIssue(event) {
+    event.preventDefault();
+    if (!canAttachJiraIssue || !validJiraIssue || busy) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await attachStaffLeadJiraIssue(detail.id, jiraIssueKey.trim());
+      setDetail(await getStaffLead(detail.id));
+      setAttachingJiraIssue(false);
+      setNotice('Задача SA привязана.');
     } catch (requestError) { setError(requestError.message); }
     finally { setBusy(false); }
   }
@@ -105,11 +121,25 @@ export function StaffLeadManagementPage({ session }) {
         </dl></section>
         <section className="staff-detail-section"><h3>Статус</h3>
           {detail.jiraIssueKey && <p>Ключ задачи Jira <strong>{detail.jiraIssueKey}</strong></p>}
-          <div className="staff-lead-status-form"><label className="staff-form-label" htmlFor="lead-status">Новый статус</label>
+          {canAttachJiraIssue && (attachingJiraIssue
+            ? <form className="staff-lead-status-form staff-lead-jira-form" onSubmit={saveJiraIssue}>
+              <label className="staff-form-label" htmlFor="lead-attach-jira-key">Ключ задачи SA
+                <input id="lead-attach-jira-key" placeholder="SA-343" maxLength={32} required
+                  value={jiraIssueKey} onChange={event => setJiraIssueKey(event.target.value)} />
+              </label>
+              <button className="primary" type="submit" disabled={busy || !validJiraIssue}>Сохранить ключ</button>
+              <button className="staff-secondary" type="button" disabled={busy}
+                onClick={() => { setAttachingJiraIssue(false); setJiraIssueKey(''); }}>Отмена</button>
+            </form>
+            : <button className="staff-secondary staff-lead-jira-form" type="button" disabled={busy}
+              onClick={() => { setAttachingJiraIssue(true); setError(''); setNotice(''); }}>Привязать задачу SA</button>)}
+          <div className="staff-lead-status-form">
+            <label className="staff-form-label" htmlFor="lead-status">Новый статус
             <select id="lead-status" aria-label="Статус лида" value={nextStatus} onChange={event => setNextStatus(event.target.value)}>
               <option value={detail.status}>{statusLabels[detail.status]}</option>
               {(transitions[detail.status] ?? []).map(value => <option value={value} key={value}>{statusLabels[value]}</option>)}
             </select>
+            </label>
             {needsJiraIssue && <label className="staff-form-label" htmlFor="lead-jira-key">Ключ задачи SA
               <input id="lead-jira-key" placeholder="SA-123" maxLength={32} required
                 value={jiraIssueKey} onChange={event => setJiraIssueKey(event.target.value)} />
