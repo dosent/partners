@@ -13,7 +13,7 @@ import java.util.UUID;
 public record AdminLeadDetailResponse(UUID id, String number, String companyName, String domainOrTaxId,
         String requestSummary, BigDecimal budgetAmount, String budgetCurrency, LocalDate plannedStartAt,
         String decisionMakerName, String decisionMakerEmail, String description, String status,
-        Instant createdAt, Instant updatedAt, List<HistoryItem> history, List<Message> messages) {
+        Instant createdAt, Instant updatedAt, List<HistoryItem> history, List<Message> messages, String jiraIssueKey) {
     static AdminLeadDetailResponse from(StaffDetail detail) {
         Lead lead = detail.lead();
         return new AdminLeadDetailResponse(lead.id(), lead.number(), lead.companyName(), lead.domainOrTaxId(),
@@ -22,7 +22,7 @@ public record AdminLeadDetailResponse(UUID id, String number, String companyName
                 lead.createdAt(), lead.updatedAt(), detail.history().stream()
                         .map(event -> new HistoryItem(event.status().name(), event.changedAt())).toList(),
                 detail.messages().stream().map(message -> new Message(message.id(), message.authorType(),
-                        message.authorName(), message.body(), message.internal(), message.createdAt())).toList());
+                        message.authorName(), message.body(), message.internal(), message.createdAt())).toList(), lead.jiraIssueKey());
     }
 
     public record HistoryItem(String status, Instant changedAt) { }

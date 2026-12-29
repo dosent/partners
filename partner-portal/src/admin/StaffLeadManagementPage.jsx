@@ -27,6 +27,9 @@ export function StaffLeadManagementPage({ session }) {
   const [appliedQuery, setAppliedQuery] = useState('');
   const [status, setStatus] = useState('');
   const [nextStatus, setNextStatus] = useState('');
+  const [jiraIssueKey, setJiraIssueKey] = useState('');
+  const needsJiraIssue = nextStatus === 'IN_WORK' && detail?.status !== nextStatus;
+  const validJiraIssue = /^SA-[1-9][0-9]{0,28}$/i.test(jiraIssueKey.trim());
   const [message, setMessage] = useState('');
   const [internal, setInternal] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,7 +48,7 @@ export function StaffLeadManagementPage({ session }) {
   useEffect(() => { if (canManage && !detail) loadQueue(0); }, [canManage, detail, loadQueue]);
 
   async function openLead(id) {
-    setBusy(true); setError(''); setNotice(''); setDetail(null);
+    setBusy(true); setError(''); setNotice(''); setDetail(null); setJiraIssueKey('');
     try {
       const selected = await getStaffLead(id);
       setDetail(selected); setNextStatus(selected.status);
@@ -54,10 +57,10 @@ export function StaffLeadManagementPage({ session }) {
   }
 
   async function saveStatus() {
-    if (!detail || busy || nextStatus === detail.status) return;
+    if (!detail || busy || nextStatus === detail.status || (needsJiraIssue && !validJiraIssue)) return;
     setBusy(true); setError(''); setNotice('');
     try {
-      await changeStaffLeadStatus(detail.id, nextStatus);
+      await changeStaffLeadStatus(detail.id, nextStatus, needsJiraIssue ? jiraIssueKey.trim() : undefined);
       const updated = await getStaffLead(detail.id);
       setDetail(updated); setNextStatus(updated.status);
       setNotice('Статус сохранён. Изменение добавлено в историю лида.');
@@ -101,12 +104,18 @@ export function StaffLeadManagementPage({ session }) {
           <LeadField label="Описание" value={detail.description}/>
         </dl></section>
         <section className="staff-detail-section"><h3>Статус</h3>
+          {detail.jiraIssueKey && <p>Ключ задачи Jira <strong>{detail.jiraIssueKey}</strong></p>}
           <div className="staff-lead-status-form"><label className="staff-form-label" htmlFor="lead-status">Новый статус</label>
             <select id="lead-status" aria-label="Статус лида" value={nextStatus} onChange={event => setNextStatus(event.target.value)}>
               <option value={detail.status}>{statusLabels[detail.status]}</option>
               {(transitions[detail.status] ?? []).map(value => <option value={value} key={value}>{statusLabels[value]}</option>)}
             </select>
-            <button className="primary" onClick={saveStatus} disabled={busy || nextStatus === detail.status}>Сохранить статус</button>
+            {needsJiraIssue && <label className="staff-form-label" htmlFor="lead-jira-key">Ключ задачи SA
+              <input id="lead-jira-key" placeholder="SA-123" maxLength={32} required
+                value={jiraIssueKey} onChange={event => setJiraIssueKey(event.target.value)} />
+            </label>}
+            <button className="primary" onClick={saveStatus}
+              disabled={busy || nextStatus === detail.status || (needsJiraIssue && !validJiraIssue)}>Сохранить статус</button>
           </div>
           {detail.history?.length > 0 && <ol className="staff-history">{detail.history.map((event, index) =>
             <li key={`${event.status}-${event.changedAt}-${index}`}><span>{statusLabels[event.status] ?? event.status}</span>

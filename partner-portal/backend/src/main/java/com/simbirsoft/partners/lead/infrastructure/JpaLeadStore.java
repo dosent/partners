@@ -29,11 +29,11 @@ class JpaLeadStore implements LeadStore {
         return record.toDomain();
     }
     @Override @Transactional(readOnly=true) public Optional<Lead> findAny(UUID id) { return leads.findById(id).map(LeadRecord::toDomain); }
-    @Override @Transactional public Lead changeStatus(UUID id,LeadStatus expected,LeadStatus next,String changedBy,Instant changedAt) {
+    @Override @Transactional public Lead changeStatus(UUID id,LeadStatus expected,LeadStatus next,String changedBy,Instant changedAt,String jiraIssueKey) {
         LeadRecord record=leads.findForUpdateById(id).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
         if (!LeadStatus.valueOf(record.status).equals(expected))
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Lead status changed concurrently");
-        record.changeStatus(next,changedAt);
+        record.changeStatus(next,changedAt,jiraIssueKey);
         LeadRecord saved=leads.saveAndFlush(record);
         history.save(LeadStatusHistoryRecord.create(id,next.name(),changedAt,changedBy));
         return saved.toDomain();

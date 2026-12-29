@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.springframework.http.HttpStatus;
@@ -52,7 +53,7 @@ public class LeadService implements LeadPartnerContextLookup {
         Lead lead = new Lead(id, ownerId, "L-" + id.toString().substring(0, 8).toUpperCase(), command.companyName().trim(),
                 blankToNull(command.domainOrTaxId()), command.requestSummary().trim(), command.budgetAmount(),
                 blankToNull(command.budgetCurrency()), command.plannedStartAt(), blankToNull(command.decisionMakerName()),
-                blankToNull(command.decisionMakerEmail()), command.description().trim(), LeadStatus.NEW, now, now);
+                blankToNull(command.decisionMakerEmail()), command.description().trim(), LeadStatus.NEW, now, now, null);
         Lead saved = leads.save(lead);
         afterPersist.accept(saved);
         events.publishEvent(PartnerEmailEvent.profile("LEAD_CREATED", saved.id(), "", saved.ownerProfileId()));
@@ -91,14 +92,21 @@ public class LeadService implements LeadPartnerContextLookup {
     }
 
     @Transactional
-    public Lead changeStatus(UUID id, LeadStatus nextStatus, StaffPrincipal actor) {
+    public Lead changeStatus(UUID id, LeadStatus nextStatus, String jiraIssueKey, StaffPrincipal actor) {
         requireStaff(actor);
         if (nextStatus == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status is required");
         Lead current = leads.findAny(id).orElseThrow(() -> notFound());
         if (!current.status().canTransitionTo(nextStatus))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Lead status transition is not allowed");
+        String issueKey = null;
+        if (nextStatus == LeadStatus.IN_WORK) {
+            issueKey = jiraIssueKey == null ? "" : jiraIssueKey.strip().toUpperCase(Locale.ROOT);
+            if (!issueKey.matches("SA-[1-9][0-9]{0,28}")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A valid SA issue key is required");
+            }
+        }
         Instant changedAt = Instant.now();
-        Lead updated = leads.changeStatus(id, current.status(), nextStatus, actor.username(), changedAt);
+        Lead updated = leads.changeStatus(id, current.status(), nextStatus, actor.username(), changedAt, issueKey);
         events.publishEvent(PartnerEmailEvent.profile("LEAD_" + nextStatus.name(), id,
                 changedAt.toString(), current.ownerProfileId()));
         return updated;

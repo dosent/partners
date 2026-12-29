@@ -43,5 +43,5 @@ async function post(id, path, body) {
   }));
 }
 
-export const changeStaffLeadStatus = (id, status) => post(id, 'status', { status });
+export const changeStaffLeadStatus = (id, status, jiraIssueKey) => post(id, 'status', { status, jiraIssueKey });
 export const sendStaffLeadMessage = (id, body, internal) => post(id, 'messages', { body, internal });

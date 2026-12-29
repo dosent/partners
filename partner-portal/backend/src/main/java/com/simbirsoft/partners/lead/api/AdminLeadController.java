@@ -51,7 +51,7 @@ public class AdminLeadController {
     public LeadCardResponse changeStatus(@PathVariable UUID leadId,
             @Valid @RequestBody ChangeLeadStatusRequest request,
             @AuthenticationPrincipal StaffPrincipal actor) {
-        return LeadCardResponse.from(service.changeStatus(leadId,request.status(),actor));
+        return LeadCardResponse.from(service.changeStatus(leadId,request.status(),request.jiraIssueKey(),actor));
     }
 
     @PostMapping("/{leadId}/messages")

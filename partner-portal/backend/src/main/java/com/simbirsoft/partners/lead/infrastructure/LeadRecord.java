@@ -30,6 +30,7 @@ class LeadRecord {
     @Column(nullable=false, length=32) String status;
     @Column(name="created_at", nullable=false, updatable=false) Instant createdAt;
     @Column(name="updated_at", nullable=false) Instant updatedAt;
+    @Column(name="jira_issue_key", length=32) String jiraIssueKey;
     @Version @Column(nullable=false) long version;
     protected LeadRecord() { }
     static LeadRecord from(Lead lead) {
@@ -37,9 +38,13 @@ class LeadRecord {
         r.companyName=lead.companyName(); r.domainOrTaxId=lead.domainOrTaxId(); r.requestSummary=lead.requestSummary();
         r.budgetAmount=lead.budgetAmount(); r.budgetCurrency=lead.budgetCurrency(); r.plannedStartAt=lead.plannedStartAt();
         r.decisionMakerName=lead.decisionMakerName(); r.decisionMakerEmail=lead.decisionMakerEmail();
-        r.description=lead.description(); r.status=lead.status().name(); r.createdAt=lead.createdAt(); r.updatedAt=lead.updatedAt(); return r;
+        r.description=lead.description(); r.status=lead.status().name(); r.createdAt=lead.createdAt(); r.updatedAt=lead.updatedAt(); r.jiraIssueKey=lead.jiraIssueKey(); return r;
     }
-    void changeStatus(LeadStatus nextStatus, Instant changedAt) { status=nextStatus.name(); updatedAt=changedAt; }
+    void changeStatus(LeadStatus nextStatus, Instant changedAt, String issueKey) {
+        status = nextStatus.name();
+        updatedAt = changedAt;
+        if (issueKey != null) jiraIssueKey = issueKey;
+    }
     Lead toDomain() { return new Lead(id,ownerProfileId,number,companyName,domainOrTaxId,requestSummary,budgetAmount,budgetCurrency,
-            plannedStartAt,decisionMakerName,decisionMakerEmail,description,LeadStatus.valueOf(status),createdAt,updatedAt); }
+            plannedStartAt,decisionMakerName,decisionMakerEmail,description,LeadStatus.valueOf(status),createdAt,updatedAt,jiraIssueKey); }
 }

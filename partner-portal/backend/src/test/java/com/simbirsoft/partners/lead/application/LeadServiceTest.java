@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -71,12 +72,12 @@ class LeadServiceTest {
         var before=lead(leadId,owner);
         var after=new Lead(leadId,owner,before.number(),before.companyName(),before.domainOrTaxId(),before.requestSummary(),
                 before.budgetAmount(),before.budgetCurrency(),before.plannedStartAt(),before.decisionMakerName(),
-                before.decisionMakerEmail(),before.description(),LeadStatus.QUALIFICATION,before.createdAt(),Instant.now());
+                before.decisionMakerEmail(),before.description(),LeadStatus.QUALIFICATION,before.createdAt(),Instant.now(),null);
         when(store.findAny(leadId)).thenReturn(Optional.of(before));
-        when(store.changeStatus(eq(leadId),eq(LeadStatus.NEW),eq(LeadStatus.QUALIFICATION),eq("manager"),any())).thenReturn(after);
-        var changed=service.changeStatus(leadId,LeadStatus.QUALIFICATION,new StaffPrincipal("manager"));
+        when(store.changeStatus(eq(leadId),eq(LeadStatus.NEW),eq(LeadStatus.QUALIFICATION),eq("manager"),any(),isNull())).thenReturn(after);
+        var changed=service.changeStatus(leadId,LeadStatus.QUALIFICATION,null,new StaffPrincipal("manager"));
         assertThat(changed.status()).isEqualTo(LeadStatus.QUALIFICATION);
-        verify(store).changeStatus(eq(leadId),eq(LeadStatus.NEW),eq(LeadStatus.QUALIFICATION),eq("manager"),any());
+        verify(store).changeStatus(eq(leadId),eq(LeadStatus.NEW),eq(LeadStatus.QUALIFICATION),eq("manager"),any(),isNull());
     }
 
     @Test
@@ -127,9 +128,9 @@ class LeadServiceTest {
     @Test
     void rejectsForbiddenOrTerminalStatusTransitions() {
         when(store.findAny(leadId)).thenReturn(Optional.of(lead(leadId,owner)));
-        assertThatThrownBy(() -> service.changeStatus(leadId,LeadStatus.WON,new StaffPrincipal("manager")))
+        assertThatThrownBy(() -> service.changeStatus(leadId,LeadStatus.WON,null,new StaffPrincipal("manager")))
                 .isInstanceOf(ResponseStatusException.class).extracting("statusCode.value").isEqualTo(409);
-        verify(store,never()).changeStatus(any(),any(),any(),any(),any());
+        verify(store,never()).changeStatus(any(),any(),any(),any(),any(),any());
     }
 
     @Test
@@ -179,6 +180,6 @@ class LeadServiceTest {
     private static Lead lead(UUID id, UUID owner) {
         var now = Instant.parse("2026-01-01T00:00:00Z");
         return new Lead(id, owner, "L-1234", "Acme", "acme.test", "Need", null, null, null,
-                null, null, "Details", LeadStatus.NEW, now, now);
+                null, null, "Details", LeadStatus.NEW, now, now, null);
     }
 }

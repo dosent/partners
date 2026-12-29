@@ -765,6 +765,18 @@ test('approved partner creates and manages leads on the Kanban board safely', as
     await staffPage.getByLabel('Статус лида').selectOption('QUALIFICATION');
     await staffPage.getByRole('button', { name: 'Сохранить статус' }).click();
     await expect(staffPage.getByRole('status')).toContainText('Статус сохранён');
+    await staffPage.getByLabel('Статус лида').selectOption('IN_WORK');
+    const saveStatus = staffPage.getByRole('button', { name: 'Сохранить статус' });
+    await expect(saveStatus).toBeDisabled();
+    const statusPath = `/api/v1/admin/leads/${createdLead.id}/status`;
+    const staffHeaders = await csrfHeaders(staffContext.request);
+    for (const data of [{ status: 'IN_WORK' }, { status: 'IN_WORK', jiraIssueKey: 'OTHER-123' }]) {
+      const rejected = await staffContext.request.post(statusPath, { data, headers: staffHeaders });
+      expect(rejected.status()).toBe(400);
+    }
+    await staffPage.getByLabel('Ключ задачи SA').fill('sa-343');
+    await saveStatus.click();
+    await expect(staffPage.getByText('SA-343', { exact: true })).toBeVisible();
     const publicReply = `Просим уточнить срок запуска ${partner.id.slice(-8)}.`;
     await staffPage.getByLabel('Комментарий партнёру').fill(publicReply);
     await staffPage.getByRole('button', { name: 'Отправить комментарий' }).click();
@@ -790,12 +802,13 @@ test('approved partner creates and manages leads on the Kanban board safely', as
     await partnerPage.reload();
     await partnerPage.getByRole('navigation', { name: 'Партнёрский портал' })
       .getByRole('button', { name: 'Мои лиды' }).click();
-    const qualificationLane = partnerPage.getByRole('region', { name: /^Квалификация,/ });
-    await expect(qualificationLane.getByRole('button', { name: `Открыть лид ${primaryLead.companyName}` })).toBeVisible();
+    const inWorkLane = partnerPage.getByRole('region', { name: /^В работе,/ });
+    await expect(inWorkLane.getByRole('button', { name: `Открыть лид ${primaryLead.companyName}` })).toBeVisible();
     const updatedDetailsResponse = await approvedPartner.context.request.get(`${api.leads}/${createdLead.id}`);
     expect(updatedDetailsResponse.ok()).toBeTruthy();
     const updatedDetails = await updatedDetailsResponse.json();
-    expect(updatedDetails.status).toBe('QUALIFICATION');
+    expect(updatedDetails.status).toBe('IN_WORK');
+    expect(updatedDetails).not.toHaveProperty('jiraIssueKey');
     expect(updatedDetails.history.some(item => item.status === 'QUALIFICATION')).toBe(true);
     expect(updatedDetails.messages.some(item => item.body === publicReply)).toBe(true);
     expect(updatedDetails.messages.some(item => item.body === internalNote)).toBe(false);

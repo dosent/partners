@@ -52,7 +52,7 @@
 .staff-lead-meta{margin-top:8px;color:#71809a;font-size:13px}
 .staff-lead-status-form{display:flex;align-items:flex-end;gap:12px;max-width:640px}
 .staff-lead-status-form .staff-form-label{flex:1}
-.staff-lead-status-form select{min-height:44px;border:1px solid #d7dfeb;border-radius:8px;padding:0 12px;background:#fff;color:#253653}
+.staff-lead-status-form select,.staff-lead-status-form input{min-height:44px;border:1px solid #d7dfeb;border-radius:8px;padding:0 12px;background:#fff;color:#253653}
 .staff-lead-messages{display:grid;gap:12px;margin:0;padding:0;list-style:none}
 .staff-lead-messages li{padding:15px 17px;border:1px solid #e0e6ef;border-radius:10px;background:#fff}
 .staff-lead-messages li.is-internal{border-color:#efdcae;background:#fffbef}
